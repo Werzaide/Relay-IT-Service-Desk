@@ -32,6 +32,10 @@ services:
       Email__From: "${Email__From:-}"
       Email__Username: "${Email__Username:-}"
       Email__Password: "${Email__Password:-}"
+      Sla__BusinessHours: "${Sla__BusinessHours:-false}"
+      Sla__StartHour: "${Sla__StartHour:-9}"
+      Sla__EndHour: "${Sla__EndHour:-17}"
+      Sla__EscalationEnabled: "${Sla__EscalationEnabled:-true}"
     volumes:
       - relay_production_data:/data
       - ./certs/relay.pfx:/certs/relay.pfx:ro

@@ -1,6 +1,6 @@
-import React,{useEffect,useState,useCallback} from 'react';
+import {useEffect,useState,useCallback} from 'react';
 import {Paperclip,Search,Sparkles,Star,RefreshCw,ArrowRight,Lock} from 'lucide-react';
-import {api,categories,statuses,label,date,message,Person} from './api';
+import {api,categories,allowedTransitions,label,date,message,Person} from './api';
 
 type BoardTicket={id:number;title:string;category:string;priority:string;status:string;assigneeId:string|null;version:string;dueUtc:string};
 type Column={status:string;total:number;items:BoardTicket[]};
@@ -12,13 +12,12 @@ type Analysis={suggestion:string;source:string};
 type SearchResult={tickets:{id:number;title:string;status:string;priority:string}[];people:Person[]};
 type Analytics={measured:number;averageResolutionHours:number|null;slaMet:number;slaRate:number|null;feedbackCount:number;averageRating:number|null;teams:{team:string;total:number;active:number;resolved:number;overdue:number}[]};
 function Err({error}:{error:string}){return error?<p className="error" role="alert">{error}</p>:null}
-const allowed:Record<string,string[]>={Open:['Open','InProgress'],InProgress:['InProgress','Open','Resolved'],Resolved:['Resolved','InProgress','Closed'],Closed:['Closed','Open']};
 const code=(id:number)=>'REL-'+String(id).padStart(4,'0');
 export function BoardPage({staff,revision,open,refresh}:{staff:boolean;revision:number;open:(id:number)=>void;refresh:()=>void}){
  const [columns,setColumns]=useState<Column[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState<number|null>(null);
  const load=useCallback(async()=>{try{setColumns(await api<Column[]>('/board'));setError('')}catch(e){setError(message(e))}},[]);
  useEffect(()=>{void load()},[load,revision]);
- return <><Err error={error}/><div className="panel-title compact"><p className="muted">Up to 100 most recently updated tickets per column.</p><button className="secondary" onClick={()=>void load()}><RefreshCw size={15}/> Refresh board</button></div><div className="board">{columns.map(c=><section className="board-column" key={c.status}><div className="board-heading"><span>{label(c.status)}</span><span className="chip">{c.total}</span></div>{c.items.map(t=><article className="board-card" key={t.id}><small className="muted">{code(t.id)} · {t.category}</small><button className="ticket-link" onClick={()=>open(t.id)}>{t.title}</button><span className={'badge '+t.priority.toLowerCase()}><i/>{t.priority}</span><small className="muted">Due {date(t.dueUtc)}</small>{staff&&<select aria-label={'Move '+code(t.id)} value={t.status} disabled={busy!==null} onChange={async e=>{const status=e.target.value;setBusy(t.id);try{await api('/tickets/'+t.id,'PATCH',{version:t.version,status,priority:t.priority,assigneeId:t.assigneeId});await load();refresh()}catch(e){setError(message(e))}finally{setBusy(null)}}}>{allowed[t.status].map(s=><option value={s} key={s}>{label(s)}</option>)}</select>}</article>)}{!c.items.length&&<p className="muted">No tickets</p>}</section>)}</div></>
+ return <><Err error={error}/><div className="panel-title compact"><p className="muted">Up to 100 most recently updated tickets per column.</p><button className="secondary" onClick={()=>void load()}><RefreshCw size={15}/> Refresh board</button></div><div className="board">{columns.map(c=><section className="board-column" key={c.status}><div className="board-heading"><span>{label(c.status)}</span><span className="chip">{c.total}</span></div>{c.items.map(t=><article className="board-card" key={t.id}><small className="muted">{code(t.id)} · {t.category}</small><button className="ticket-link" onClick={()=>open(t.id)}>{t.title}</button><span className={'badge '+t.priority.toLowerCase()}><i/>{t.priority}</span><small className="muted">Due {date(t.dueUtc)}</small>{staff&&<select aria-label={'Move '+code(t.id)} value={t.status} disabled={busy!==null} onChange={async e=>{const status=e.target.value;setBusy(t.id);try{await api('/tickets/'+t.id,'PATCH',{version:t.version,status,priority:t.priority,assigneeId:t.assigneeId});await load();refresh()}catch(e){setError(message(e))}finally{setBusy(null)}}}>{allowedTransitions[t.status].map(s=><option value={s} key={s}>{label(s)}</option>)}</select>}</article>)}{!c.items.length&&<p className="muted">No tickets</p>}</section>)}</div></>
 }
 export function SearchPage({open}:{open:(id:number)=>void}){
  const [q,setQ]=useState(''),[result,setResult]=useState<SearchResult|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);

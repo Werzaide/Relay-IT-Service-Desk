@@ -19,7 +19,7 @@ test('admin workspace: theme, assistant, workflow and reports',async({page})=>{
  // Simulate a successful provider response without spending a real API quota.
  let sent=0;
  await page.route('**/api/assistant',async route=>{
-   const body=route.request().postDataJSON();expect(body.useCloud).toBe(true);expect(body.description).toContain('DNS');
+   const body=route.request().postDataJSON();expect(body.title).toBe('DNS lookup fails');expect(body.description).toContain('DNS');
    sent++;
    await route.fulfill({json:{category:'Network',priority:'High',suggestion:'Check your configured DNS resolver using nslookup.',source:'OpenRouter · test model'}});
  });

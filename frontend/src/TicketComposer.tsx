@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Sparkles,RefreshCw,CheckCircle2,AlertTriangle,ArrowRight} from 'lucide-react';
 import {api,categories,priorities,message} from './api';
 
@@ -10,6 +10,7 @@ const templates=[
 ];
 type Suggestion={category:string;priority:string;suggestion:string;source:string};
 export function TicketComposer({created}:{created:(id:number)=>void}){
+ const [template,setTemplate]=useState('');
  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[category,setCategory]=useState('Software'),[priority,setPriority]=useState('Medium');
  const [suggestion,setSuggestion]=useState<Suggestion|null>(null),[aiError,setAiError]=useState(''),[phase,setPhase]=useState<'idle'|'waiting'|'loading'|'ready'|'error'>('idle'),[retry,setRetry]=useState(0),[saving,setSaving]=useState(false),[error,setError]=useState('');
  const cache=useRef(new Map<string,Suggestion>());
@@ -25,7 +26,7 @@ export function TicketComposer({created}:{created:(id:number)=>void}){
    const timer=window.setTimeout(async()=>{
      setPhase('loading');
      try{
-       const r=await api<Suggestion>('/assistant','POST',{title:title.trim(),description:description.trim(),useCloud:true},controller.signal);
+       const r=await api<Suggestion>('/assistant','POST',{title:title.trim(),description:description.trim()},controller.signal);
        if(!active)return;
        if(!r.source.startsWith('OpenRouter')||!r.suggestion.trim())throw new Error('No AI-generated answer was returned.');
        cache.current.set(draftKey,r);setSuggestion(r);setPhase('ready');
@@ -39,7 +40,7 @@ export function TicketComposer({created}:{created:(id:number)=>void}){
    try{const r=await api<{id:number}>('/tickets','POST',{title,description,category,priority});created(r.id)}catch(e){setError(message(e))}finally{setSaving(false)}
  }}>
    <p className="muted">Live AI sends the subject and description to OpenRouter automatically. Use fictional, non-sensitive data only; never enter credentials or confidential information.</p>
-   <label>Ticket template<select value="" onChange={e=>{const t=templates.find(t=>t.name===e.target.value);if(t){setTitle(t.title);setDescription(t.description);setCategory(t.category);setPriority(t.priority)}}}><option value="">Start from scratch</option>{templates.map(t=><option key={t.name}>{t.name}</option>)}</select></label>
+   <label>Ticket template<select value={template} onChange={e=>{setTemplate(e.target.value);const t=templates.find(t=>t.name===e.target.value);if(t){setTitle(t.title);setDescription(t.description);setCategory(t.category);setPriority(t.priority)}}}><option value="">Start from scratch</option>{templates.map(t=><option key={t.name}>{t.name}</option>)}</select></label>
    <label>Subject<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={120} required placeholder="e.g. DNS lookup fails"/></label>
    <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={5} minLength={10} maxLength={4000} required placeholder="Describe the issue, errors and affected devices…"/></label>
    <section className="inline-ai" aria-label="AI suggestions">

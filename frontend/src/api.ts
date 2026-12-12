@@ -16,6 +16,13 @@ export type Detail={ticket:Ticket;description:string;comments:{id:number;body:st
 export type Metrics={total:number;open:number;inProgress:number;resolved:number;overdue:number};
 export type Organization={departments:{id:number;name:string}[];teams:{id:number;name:string;departmentId:number}[];memberships:{userId:string;departmentId:number|null;teamId:number|null}[]};
 export const statuses=['Open','InProgress','Resolved','Closed'], priorities=['Low','Medium','High','Critical'], categories=['Hardware','Software','Network','Access','Other'];
+// Mirrors the server's transition rules; the API remains authoritative.
+export const allowedTransitions:Record<string,string[]>={
+ Open:['Open','InProgress'],
+ InProgress:['InProgress','Open','Resolved'],
+ Resolved:['Resolved','InProgress','Closed'],
+ Closed:['Closed','Open']
+};
 export const label=(s:string)=>s==='InProgress'?'In progress':s;
 export function date(s:string){const d=new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(s)?s:s+'Z');return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
 export const message=(e:unknown)=>e instanceof Error?e.message:String(e);

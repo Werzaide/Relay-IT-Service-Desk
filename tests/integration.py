@@ -73,11 +73,8 @@ class Integration(unittest.TestCase):
         # The former knowledge module is no longer exposed.
         requester.request("/api/knowledge",expected=404)
         agent.request("/api/knowledge","POST",{"title":"Removed"},expected=404)
-        # Rules remain independent of stored articles; cloud AI is optional.
-        hint=requester.request("/api/assistant","POST",{"title":"VPN connection fails","description":"The VPN network is unavailable","useAi":False})
-        self.assertEqual(hint["category"],"Network")
-        self.assertEqual(hint["source"],"Rules")
-        offline_cloud=requester.request("/api/assistant","POST",{"title":"DNS fails","description":"DNS resolution is unavailable","useCloud":True},expected=503)
+        # Cloud provider is optional; no fabricated fallback.
+        offline_cloud=requester.request("/api/assistant","POST",{"title":"DNS fails","description":"DNS resolution is unavailable"},expected=503)
         self.assertIn("not configured",offline_cloud["error"])
         self.assertNotIn("suggestion",offline_cloud)
         requester.request("/api/reports/summary",expected=403)
@@ -145,8 +142,8 @@ class Integration(unittest.TestCase):
         self.assertNotIn("NewPassword!",json.dumps(audit))
         self.assertNotIn("TestOnly!",json.dumps(audit))
         for _ in range(12):
-            second_requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False})
-        second_requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False},expected=429)
+            second_requester.request("/api/assistant","POST",{"title":"Test","description":"Example request"},expected=503)
+        second_requester.request("/api/assistant","POST",{"title":"Test","description":"Example request"},expected=429)
 
 if __name__=="__main__":
     for i in range(60):

@@ -12,7 +12,6 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Demo__Enabled: "true"
-      Ollama__Enabled: "false"
       OpenRouter__Enabled: "${OpenRouter__Enabled:-false}"
       OpenRouter__ApiKey: "${OpenRouter__ApiKey:-}"
       ConnectionStrings__Sqlite: "Data Source=/data/servicedesk.db"
@@ -27,6 +26,10 @@ services:
       Email__From: "${Email__From:-}"
       Email__Username: "${Email__Username:-}"
       Email__Password: "${Email__Password:-}"
+      Sla__BusinessHours: "${Sla__BusinessHours:-false}"
+      Sla__StartHour: "${Sla__StartHour:-9}"
+      Sla__EndHour: "${Sla__EndHour:-17}"
+      Sla__EscalationEnabled: "${Sla__EscalationEnabled:-true}"
     volumes:
       - relay_data:/data
 volumes:

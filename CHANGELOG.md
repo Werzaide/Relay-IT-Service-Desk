@@ -1,22 +1,26 @@
 # Changelog
 
 ## 1.0.0
-- Simplified assignment automation with immediate save and failure rollback; removed asset inventory and maintenance APIs.
-- Added Kanban board, attachments, private notes and ticket templates.
-- Added global search, category assignment automation, ticket AI summaries and resolution analysis.
-- Added resolution/SLA estimates, team workload and customer satisfaction.
-- Expanded HTTP and browser test coverage and documented screenshot capture.
+
+- Completed ticket workflow with board, templates, attachments, internal notes, search, automation and feedback.
+- Added live AI troubleshooting, ticket summary and resolution analysis.
+- Added service analytics, SLA monitoring, reporting and administrative audit.
+- Removed unused knowledge and asset modules and legacy AI modes.
+- Improved sidebar navigation, automatic rule saving and audit readability.
+- Added screenshots, consolidated documentation and expanded automated tests.
 
 ## 0.4.0
-- Account security, administrative audit, rate limits, SMTP and operational health.
-- Docker hardening and separate HTTPS deployment example.
+
+Account security, operational metrics, SMTP, audit, rate limits and Docker hardening.
 
 ## 0.3.0
-- Inline OpenRouter assistance, persistent notifications, SLA escalation, reports, maintenance history and Docker.
-- Removed the knowledge module and separate assistant page.
+
+Inline AI suggestions, notifications, SLA escalation, report exports and Docker.
 
 ## 0.2.0
-- React/TypeScript workspace, inventory, teams, user administration and SignalR.
+
+React workspace, team routing, user management and SignalR.
 
 ## 0.1.0
-- Ticket lifecycle, Identity, database persistence and domain tests.
+
+Ticket lifecycle, authentication, persistence and initial domain tests.

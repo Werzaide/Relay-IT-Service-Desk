@@ -37,6 +37,15 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/relay.log"' EXIT
           python3 tests/integration.py
           npm --prefix frontend test
+      - name: Upload browser diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-diagnostics
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          if-no-files-found: ignore
   docker-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
