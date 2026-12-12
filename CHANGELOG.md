@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.0
+- Simplified assignment automation with immediate save and failure rollback; removed asset inventory and maintenance APIs.
 - Added Kanban board, attachments, private notes and ticket templates.
 - Added global search, category assignment automation, ticket AI summaries and resolution analysis.
 - Added resolution/SLA estimates, team workload and customer satisfaction.

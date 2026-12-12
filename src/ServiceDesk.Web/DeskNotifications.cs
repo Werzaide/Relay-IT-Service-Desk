@@ -12,12 +12,6 @@ public sealed class DeskNotifications(ActivityDb db,ILogger<DeskNotifications> l
             await db.SaveChangesAsync();
         }catch(Exception e){logger.LogWarning(e,"Notification write failed after ticket commit");db.ChangeTracker.Clear();}
     }
-    public async Task AssetChanged(Asset asset,string actor,string before){
-        try{
-            db.History.Add(new MaintenanceRecord{AssetId=asset.Id,ActorId=actor,Action="Asset saved",Details=$"{before} → {asset.Status}",CreatedUtc=DateTime.UtcNow});
-            await db.SaveChangesAsync();
-        }catch(Exception e){logger.LogWarning(e,"Asset history write failed after asset commit");db.ChangeTracker.Clear();}
-    }
 }
 public sealed class SlaWorker(IServiceScopeFactory scopes,IConfiguration config,ILogger<SlaWorker> logger):BackgroundService
 {

@@ -23,7 +23,6 @@ Create screenshots of the actual application (fictional data only) under `docs/s
 | ai-ticket.png | New ticket with AI suggestion |
 | board.png | Kanban board |
 | ticket-detail.png | Ticket details with attachments and private notes |
-| assets.png | Inventory |
 | analytics.png | Analytics |
 | automation.png | Assignment rules |
 | security.png | Security and audit |
@@ -33,4 +32,4 @@ After uploading the images, embed them in the root README with relative Markdown
 
 ## Limitations
 
-This is a portfolio application. No public deployment, penetration test, malware scanning, multi-instance queue guarantees or production SQL Server verification is claimed. Back up the entire persistent volume while the application is stopped. Restore the databases together. The old knowledge database filename is retained for compatibility; no knowledge module exists.
+This is a portfolio application. No public deployment, penetration test, malware scanning, multi-instance queue guarantees or production SQL Server verification is claimed. Back up the entire persistent volume while the application is stopped. Restore the databases together. The old knowledge database filename is retained for compatibility; no knowledge or asset inventory module exists. Legacy tables are left unused.

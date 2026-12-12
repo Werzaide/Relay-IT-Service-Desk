@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('admin workspace: theme, assistant, inventory and reports',async({page})=>{
+test('admin workspace: theme, assistant, workflow and reports',async({page})=>{
  await page.goto('/');
  await page.getByLabel('Work email').fill('admin@desk.local');
  await page.getByLabel('Password',{exact:true}).fill('DemoOnly!2026');
@@ -51,11 +51,17 @@ test('admin workspace: theme, assistant, inventory and reports',async({page})=>{
  await expect(page.getByRole('heading',{name:'Service analytics'})).toBeVisible();
  await page.getByRole('button',{name:'Automation',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Assignment automation'})).toBeVisible();
- await page.getByRole('button',{name:'Assets',exact:true}).click();
- await expect(page.getByRole('heading',{name:'IT asset inventory'})).toBeVisible();
- await page.getByRole('button',{name:'Dell Latitude 5450'}).click();
- await expect(page.getByRole('heading',{name:'Maintenance history'})).toBeVisible();
- await page.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Assets',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Save rule'})).toHaveCount(0);
+ const network=page.getByLabel('Network assignee',{exact:true});
+ await network.selectOption({label:'agent@desk.local'});
+ await expect(page.getByRole('status',{name:'Network save status'})).toHaveText('Saved');
+ const assigned=await network.inputValue();
+ await page.getByRole('button',{name:'Overview',exact:true}).click();
+ await page.getByRole('button',{name:'Automation',exact:true}).click();
+ await expect(page.getByLabel('Network assignee',{exact:true})).toHaveValue(assigned);
+ await page.getByLabel('Network assignee',{exact:true}).selectOption('');
+ await expect(page.getByRole('status',{name:'Network save status'})).toHaveText('Saved');
  await page.getByRole('button',{name:'Reports',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Service reports'})).toBeVisible();
  const download=page.waitForEvent('download');

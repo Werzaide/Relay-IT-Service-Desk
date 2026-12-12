@@ -101,16 +101,15 @@ public static class WorkflowEndpoints
             }
             return Results.Ok(columns);
         });
-        api.MapGet("/search",async(string? q,DeskDb core,OperationsDb ops,ClaimsPrincipal p)=>{
+        api.MapGet("/search",async(string? q,DeskDb core,ClaimsPrincipal p)=>{
             var s=q?.Trim()??"";if(s.Length is <2 or >120)return Error("Search requires 2–120 characters.");
             var tickets=Visible(core,p).AsNoTracking().Where(t=>t.Title.Contains(s)||t.Description.Contains(s));
             if(int.TryParse(s.StartsWith("REL-",StringComparison.OrdinalIgnoreCase)?s[4..]:s,out int id))
                 tickets=Visible(core,p).AsNoTracking().Where(t=>t.Id==id||t.Title.Contains(s)||t.Description.Contains(s));
             var matches=await tickets.OrderByDescending(t=>t.UpdatedUtc).Take(30).Select(t=>new{t.Id,t.Title,t.Status,t.Priority}).ToListAsync();
-            var assets=new List<object>();var people=new List<object>();
-            if(Staff(p))assets=(await ops.Assets.AsNoTracking().Where(a=>a.Tag.Contains(s)||a.Name.Contains(s)).OrderBy(a=>a.Tag).Take(30).Select(a=>new{a.Id,a.Tag,a.Name,a.Status}).ToListAsync()).Cast<object>().ToList();
+            var people=new List<object>();
             if(p.IsInRole("Admin"))people=(await core.Users.AsNoTracking().Where(u=>u.Email!=null&&u.Email.Contains(s)).OrderBy(u=>u.Email).Take(30).Select(u=>new{u.Id,u.Email}).ToListAsync()).Cast<object>().ToList();
-            return Results.Ok(new{tickets=matches,assets,people});
+            return Results.Ok(new{tickets=matches,people});
         });
         admin.MapGet("/assignment-rules",async(WorkflowDb db)=>Results.Ok(await db.Rules.AsNoTracking().ToListAsync()));
         admin.MapPut("/assignment-rules/{category}",async(Category category,AssignmentInput input,WorkflowDb db,UserManager<AppUser> users)=>{

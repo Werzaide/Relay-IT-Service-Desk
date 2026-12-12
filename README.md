@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/Werzaide/Relay-IT-Service-Desk/actions/workflows/ci.yml/badge.svg)
 
-**Relay v1.0** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
+**Relay v1.0** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and ticket automation into a single responsive workspace.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ npm --prefix frontend run build
 dotnet run --project src/ServiceDesk.Web/ServiceDesk.Web.csproj --launch-profile Local
 ```
 
-Open <http://localhost:5080>. The Local launch profile seeds fictional accounts, tickets, departments, teams and assets. Only use these demo credentials locally.
+Open <http://localhost:5080>. The Local launch profile seeds fictional accounts, tickets, departments and teams. Only use these demo credentials locally.
 
 | Role | Email |
 |---|---|
@@ -30,7 +30,6 @@ Password for all three: `DemoOnly!2026`.
 - ASP.NET Core Identity cookie authentication, lockout, CSRF validation and role-based API access.
 - Ticket workflow, priorities, categories, technician and support-team assignment, comments, audit history, SLA deadlines and optimistic concurrency.
 - Admin user creation, role changes for non-administrator accounts, department and team creation, membership management.
-- IT asset inventory: register, update, assign and retire hardware and software records.
 - SignalR sends generic ticket-change notifications and refreshes the queue. Ticket content is fetched separately through authorized REST endpoints. Persistent notifications are stored separately and shown in the inbox.
 - SQLite by default, configurable SQL Server providers.
 
@@ -39,7 +38,6 @@ Password for all three: `DemoOnly!2026`.
 - **Ticket assistant:** live OpenRouter advice embedded in New ticket; automatic debounced requests when the server enables cloud AI, clear notice before entering text, manual application of suggested category/priority. Cloud failures are displayed directly; tickets can still be submitted.
 - **Notification inbox:** persistent per-user unread/read activity; background SLA escalation alerts assigned technicians or administrators for unassigned overdue tickets, with deduplication per deadline/recipient.
 - **Business-hours SLA:** optional Monday–Friday schedule in UTC, configured server-side. Holidays and timezone calendars are not implemented.
-- **Asset history:** maintenance entries and best-effort status-change audit records.
 - **Reporting:** downloadable XLSX register and paginated PDF (ASCII text; long subjects truncated in PDF), restricted to staff.
 - **API explorer:** admin-only OpenAPI JSON and an interactive read-only explorer in Reports, in Development.
 - **Docker:** local demo stack with persistent SQLite volume; Playwright Chromium browser tests in CI.
@@ -82,8 +80,8 @@ Open http://localhost:5080. All five SQLite databases are persisted in the named
 - **Attachments:** PNG/JPEG/PDF/TXT, up to 5 MiB and ten files per ticket, stored in the database, access checked before download, served as attachments rather than rendered. File signatures are checked but antivirus scanning is not implemented.
 - **Internal notes:** staff-only notes with no requester access, excluded from AI requests.
 - **Templates:** four built-in editable drafts for common incidents.
-- **Global search:** ticket subjects, descriptions and IDs; asset names/tags for staff; email addresses for administrators. Up to 30 matches per type.
-- **Automation:** one configurable technician per category, applied only when a new ticket is created. Invalid or demoted assignees are ignored.
+- **Global search:** ticket subjects, descriptions and IDs; email addresses for administrators. Up to 30 matches per type.
+- **Automation:** one configurable technician per category, applied only when a new ticket is created. Changes save immediately on selection. Invalid or demoted assignees are ignored.
 - **AI analysis:** explicit staff actions for summary and troubleshooting using the current ticket and up to 20 recent public comments (16,000-character limit). Never sends internal notes or files; use fictional, non-sensitive data. The free OpenRouter router is used; errors are shown without fallback.
 - **Analytics:** elapsed hours to first recorded resolution, retrospective SLA estimate against current deadline, current team workload, and customer rating average. Tickets lacking recorded resolution events are excluded from resolution metrics; historical deadline and team snapshots are not yet tracked.
 - **Feedback:** one 1–5 rating and optional comment from the original requester after resolution.
@@ -115,7 +113,7 @@ Vite outputs the UI into the backend's generated `wwwroot` directory. The fronte
 
 ## Data and upgrade from v0.1
 
-The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for notifications and asset history. The filename and existing connection settings are retained for upgrade compatibility. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. v0.4 adds `security.db` for administrative audit and email delivery records. v1.0 adds `workflow.db` for attachments, private notes, feedback and routing rules. Back up all five before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
+The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing. v0.3 additionally creates `knowledge.db` for notifications. The filename and existing connection settings are retained for upgrade compatibility. The asset inventory and maintenance module have also been removed; old asset tables are left untouched. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. v0.4 adds `security.db` for administrative audit and email delivery records. v1.0 adds `workflow.db` for attachments, private notes, feedback and routing rules. Back up all five before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
 
 For SQL Server configure five **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer`, `ConnectionStrings__KnowledgeSqlServer`, `ConnectionStrings__SecuritySqlServer` and `ConnectionStrings__WorkflowSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite`, `ConnectionStrings__OperationsSqlite`, `ConnectionStrings__KnowledgeSqlite`, `ConnectionStrings__SecuritySqlite` and `ConnectionStrings__WorkflowSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
 
@@ -134,7 +132,7 @@ Changing priority recalculates the deadline from creation time. Closed tickets c
 
 ## Access control
 
-Requesters see and comment on their own tickets. Agents manage all tickets, assets and view the organization. Admins also create accounts, change non-admin roles and manage organization membership. Support teams organize routing; they are not a security boundary. Existing admin roles cannot be changed through this UI. Staff may retire assets instead of deleting records. Role changes invalidate existing cookies; a previously connected hub may receive generic invalidations until disconnected, but protected API data is reauthorized on every request.
+Requesters see and comment on their own tickets. Agents manage all tickets and view the organization. Admins also create accounts, change non-admin roles and manage organization membership. Support teams organize routing; they are not a security boundary. Existing admin roles cannot be changed through this UI. Role changes invalidate existing cookies; a previously connected hub may receive generic invalidations until disconnected, but protected API data is reauthorized on every request.
 
 ## Validation
 
@@ -144,7 +142,7 @@ dotnet build src/ServiceDesk.Web/ServiceDesk.Web.csproj
 dotnet test tests/ServiceDesk.Tests/ServiceDesk.Tests.csproj
 ```
 
-Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, inline assistant including simulated success and missing configuration, assets and reports). Live OpenRouter, local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
+Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets and teams and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, inline assistant including simulated success and missing configuration, workflow and reports). Live OpenRouter, local Ollama, SQL Server and real-world security review require separate validation. Notification writes occur after the core commit and are best-effort, not a transactional audit guarantee.
 
 ## Future improvements
 

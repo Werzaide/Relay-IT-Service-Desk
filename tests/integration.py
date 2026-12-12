@@ -42,7 +42,7 @@ class Integration(unittest.TestCase):
         admin=Client(); admin.login("admin@desk.local")
         agent=Client(); agent_user=agent.login("agent@desk.local")
         requester=Client(); requester.login("requester@desk.local")
-        requester.request("/api/assets",expected=403)
+        requester.request("/api/assets",expected=404)
         agent.request("/api/admin/users",expected=403)
         requester.request("/api/organization",expected=403)
         created=admin.request("/api/admin/users","POST",{"email":"second@desk.local","password":"TestOnly!2026Strong","role":"Requester"},expected=201)
@@ -66,12 +66,10 @@ class Integration(unittest.TestCase):
         admin.request("/api/admin/users/"+agent_user["id"]+"/membership","PUT",{"departmentId":dep,"teamId":team})
         agent.request(f"/api/tickets/{ticket}/team","PUT",{"teamId":team})
         self.assertEqual(agent.request(f"/api/tickets/{ticket}/team")["teamId"],team)
-        asset=agent.request("/api/assets","POST",{"tag":"TEST-001","name":"Test laptop","type":"Laptop","status":"Assigned","ownerId":created["id"],"departmentId":dep,"notes":"Integration"})
-        agent.request("/api/assets/"+str(asset["id"]),"PUT",{"tag":"TEST-001","name":"Test laptop","type":"Laptop","status":"Available","ownerId":None,"departmentId":dep,"notes":"","version":asset["version"]})
         admin.request("/api/admin/users/"+created["id"]+"/role","PATCH",{"role":"Agent"})
         second.request("/api/auth/me",expected=401)
         second.login("second@desk.local","TestOnly!2026Strong")
-        second.request("/api/assets")
+        second.request("/api/organization")
         # The former knowledge module is no longer exposed.
         requester.request("/api/knowledge",expected=404)
         agent.request("/api/knowledge","POST",{"title":"Removed"},expected=404)
@@ -85,8 +83,6 @@ class Integration(unittest.TestCase):
         requester.request("/api/reports/summary",expected=403)
         self.assertTrue(agent.request("/api/reports/tickets/xlsx").startswith(b"PK"))
         self.assertTrue(agent.request("/api/reports/tickets/pdf").startswith(b"%PDF-"))
-        agent.request("/api/assets/"+str(asset["id"])+"/history","POST",{"action":"Inspection","details":"Verified asset condition"})
-        self.assertTrue(agent.request("/api/assets/"+str(asset["id"])+"/history"))
         notices=agent.request("/api/notifications")["items"]
         self.assertTrue(notices)
         requester.request("/api/notifications/"+str(notices[0]["id"])+"/read","POST",{},expected=404)
@@ -120,8 +116,10 @@ class Integration(unittest.TestCase):
         agent.request(f"/api/tickets/{ticket}/analysis","POST",{"mode":"summary"},expected=503)
         self.assertTrue(any(c["status"]=="Resolved" for c in requester.request("/api/board")))
         self.assertFalse(second_requester.request("/api/search?q=Integration%20test%20ticket")["tickets"])
-        self.assertFalse(requester.request("/api/search?q=Latitude")["assets"])
-        self.assertTrue(agent.request("/api/search?q=Latitude")["assets"])
+        self.assertNotIn("assets",agent.request("/api/search?q=Latitude"))
+        agent.request("/api/assets",expected=404)
+        agent.request("/api/assets","POST",{},expected=404)
+        agent.request("/api/assets/1/history",expected=404)
         agent.request("/api/admin/assignment-rules",expected=403)
         admin.request("/api/admin/assignment-rules/Network","PUT",{"assigneeId":agent_user["id"]})
         auto=requester.request("/api/tickets","POST",{"title":"Auto routing test","description":"An automated routing test case","category":"Network","priority":"Medium"},expected=201)["id"]
@@ -145,9 +143,9 @@ class Integration(unittest.TestCase):
         self.assertTrue(any("/api/account/password" in a["operation"] for a in audit["items"]))
         self.assertNotIn("NewPassword!",json.dumps(audit))
         self.assertNotIn("TestOnly!",json.dumps(audit))
-        for _ in range(10):
-            requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False})
-        requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False},expected=429)
+        for _ in range(12):
+            second_requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False})
+        second_requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False},expected=429)
 
 if __name__=="__main__":
     for i in range(60):

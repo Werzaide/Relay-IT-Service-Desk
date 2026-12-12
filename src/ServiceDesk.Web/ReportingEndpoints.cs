@@ -11,7 +11,7 @@ public static class ReportingEndpoints
         var staff=app.MapGroup("/api/reports").RequireAuthorization(p=>p.RequireRole("Admin","Agent"));
         staff.MapGet("/summary",async(DeskDb db,OperationsDb ops)=>{
             var now=DateTime.UtcNow;var q=db.Tickets.AsNoTracking();
-            return Results.Ok(new{total=await q.CountAsync(),active=await q.CountAsync(t=>t.Status==TicketStatus.Open||t.Status==TicketStatus.InProgress),overdue=await q.CountAsync(t=>(t.Status==TicketStatus.Open||t.Status==TicketStatus.InProgress)&&t.DueUtc<now),assets=await ops.Assets.CountAsync(),priorities=await q.GroupBy(t=>t.Priority).Select(g=>new{priority=g.Key,count=g.Count()}).ToListAsync(),categories=await q.GroupBy(t=>t.Category).Select(g=>new{category=g.Key,count=g.Count()}).ToListAsync()});
+            return Results.Ok(new{total=await q.CountAsync(),active=await q.CountAsync(t=>t.Status==TicketStatus.Open||t.Status==TicketStatus.InProgress),overdue=await q.CountAsync(t=>(t.Status==TicketStatus.Open||t.Status==TicketStatus.InProgress)&&t.DueUtc<now),priorities=await q.GroupBy(t=>t.Priority).Select(g=>new{priority=g.Key,count=g.Count()}).ToListAsync(),categories=await q.GroupBy(t=>t.Category).Select(g=>new{category=g.Key,count=g.Count()}).ToListAsync()});
         });
         staff.MapGet("/tickets/{format}",async(string format,DeskDb db)=>{
             if(format is not ("xlsx" or "pdf"))return Results.BadRequest(new{error="Supported formats: xlsx, pdf."});

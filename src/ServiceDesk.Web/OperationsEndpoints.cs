@@ -10,12 +10,9 @@ public sealed record MemberInput(int? DepartmentId,int? TeamId);
 public sealed record DepartmentInput(string? Name);
 public sealed record TeamInput(string? Name,int DepartmentId);
 public sealed record RouteInput(int? TeamId);
-public sealed record AssetInput(string? Tag,string? Name,string? Type,string? Status,string? OwnerId,int? DepartmentId,string? Notes,Guid? Version);
 public static class OperationsEndpoints
 {
     private static readonly string[] Roles=["Admin","Agent","Requester"];
-    private static readonly string[] AssetTypes=["Laptop","Desktop","Monitor","Network","Phone","License","Other"];
-    private static readonly string[] AssetStatuses=["Available","Assigned","Maintenance","Retired"];
     private static IResult Error(string e)=>Results.BadRequest(new{error=e});
     private static IResult Conflict()=>Results.Conflict(new{error="Duplicate or conflicting change. Refresh and retry."});
     private static IResult IdentityError(IdentityResult r)=>Error(string.Join("; ",r.Errors.Select(e=>e.Description)));
@@ -81,25 +78,5 @@ public static class OperationsEndpoints
             if(!await Save(db))return Conflict();
             await DeskHub.Notify(hub,ticket.RequesterId);return Results.Ok();
         });
-        staff.MapGet("/assets",async(OperationsDb db)=>Results.Ok(await db.Assets.AsNoTracking().OrderBy(a=>a.Tag).ToListAsync()));
-        staff.MapPost("/assets",async(AssetInput input,OperationsDb db,UserManager<AppUser> users,DeskNotifications notifications,ClaimsPrincipal principal)=>await WriteAsset(null,input,db,users,notifications,principal));
-        staff.MapPut("/assets/{id:int}",async(int id,AssetInput input,OperationsDb db,UserManager<AppUser> users,DeskNotifications notifications,ClaimsPrincipal principal)=>await WriteAsset(id,input,db,users,notifications,principal));
-    }
-    private static async Task<IResult> WriteAsset(int? id,AssetInput input,OperationsDb db,UserManager<AppUser> users,DeskNotifications notifications,ClaimsPrincipal principal)
-    {
-        if(!Valid(input.Tag,40)||!Valid(input.Name,120)||!AssetTypes.Contains(input.Type)||!AssetStatuses.Contains(input.Status)||(input.Notes?.Length??0)>1000)return Error("Valid tag, name, type, status and notes (max 1000) required.");
-        var owner=string.IsNullOrWhiteSpace(input.OwnerId)?null:input.OwnerId;
-        if(owner!=null&&await users.FindByIdAsync(owner)==null)return Error("Invalid owner.");
-        if((input.Status=="Assigned")!=(owner!=null))return Error("Only assigned assets may have an owner; assigned assets require one.");
-        if(input.DepartmentId is int dep&&!await db.Departments.AnyAsync(d=>d.Id==dep))return Error("Invalid department.");
-        var asset=id.HasValue?await db.Assets.FindAsync(id.Value):new Asset();
-        if(asset is null)return Results.NotFound();
-        if(id.HasValue&&asset.Version!=input.Version)return Conflict();
-        var before=id.HasValue?asset.Status:"New asset";
-        if(!id.HasValue)db.Assets.Add(asset);
-        asset.Tag=input.Tag!.Trim().ToUpperInvariant();asset.Name=input.Name!.Trim();asset.Type=input.Type!;asset.Status=input.Status!;asset.OwnerId=owner;asset.DepartmentId=input.DepartmentId;asset.Notes=input.Notes?.Trim()??"";asset.Version=Guid.NewGuid();
-        if(!await Save(db))return Conflict();
-        await notifications.AssetChanged(asset,users.GetUserId(principal)!,before);
-        return Results.Ok(asset);
     }
 }
