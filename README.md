@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/Werzaide/Relay-IT-Service-Desk/actions/workflows/ci.yml/badge.svg)
 
-**Relay v0.2** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
+**Relay v0.3** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
 
 ## Quick start
 
@@ -34,6 +34,35 @@ Password for all three: `DemoOnly!2026`.
 - SignalR sends generic ticket-change notifications and refreshes the queue. Ticket content is fetched separately through authorized REST endpoints. Notifications are transient, not a persistent notification inbox.
 - SQLite by default, configurable SQL Server providers.
 
+## New in v0.3
+
+- **Knowledge base:** searchable published articles and staff-managed drafts; concurrent article edits are checked.
+- **Ticket assistant:** rules-based category/priority suggestions and matching knowledge articles; optional local Ollama generation. Users review suggestions and explicitly create tickets.
+- **Notification inbox:** persistent per-user unread/read activity; background SLA escalation alerts assigned technicians or administrators for unassigned overdue tickets, with deduplication per deadline/recipient.
+- **Business-hours SLA:** optional Monday–Friday schedule in UTC, configured server-side. Holidays and timezone calendars are not implemented.
+- **Asset history:** maintenance entries and best-effort status-change audit records.
+- **Reporting:** downloadable XLSX register and paginated PDF (ASCII text; long subjects truncated in PDF), restricted to staff.
+- **API explorer:** admin-only OpenAPI JSON and an interactive read-only explorer in Reports, in Development.
+- **Docker:** local demo stack with persistent SQLite volume; Playwright Chromium browser tests in CI.
+
+External email delivery is not implemented. Notification inbox and escalation work independently of email.
+
+### Optional local AI
+
+Install [Ollama](https://ollama.com/) on the same host, then run `ollama pull qwen2.5:3b`. Set `Ollama__Enabled=true` and optionally `Ollama__Model=qwen2.5:3b` in the environment before launching Relay. The assistant uses the local HTTP endpoint at 127.0.0.1:11434 only. Enable the AI checkbox per request; when the model is unavailable or returns invalid data, the rule-based result is used. Do not send secrets in ticket text. AI responses are suggestions, not executed actions. In Docker, the loopback endpoint refers to the container; local AI is disabled by default.
+
+### Optional business-hours SLA
+
+Set `Sla__BusinessHours=true`, `Sla__StartHour=9` and `Sla__EndHour=17` before launch. New tickets (and tickets whose priority changes) use business hours; existing deadlines remain unchanged otherwise. Escalation checks run every 30 seconds; disable with `Sla__EscalationEnabled=false`. Targets remain 2/8/24/72 hours for Critical/High/Medium/Low.
+
+### Docker (local demo only)
+
+```sh
+docker compose up --build
+```
+
+Open http://localhost:5080. All three SQLite databases are persisted in the named volume. Demo accounts are public; the port is bound to host loopback only. Do not expose this container publicly.
+
 ## Architecture
 
 ```mermaid
@@ -60,9 +89,9 @@ Vite outputs the UI into the backend's generated `wwwroot` directory. The fronte
 
 ## Data and upgrade from v0.1
 
-The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. Back up both before upgrading. Keep both database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
+The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for articles, notifications and asset history. Back up all three before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
 
-For SQL Server configure two **distinct, fresh** databases via `ConnectionStrings__SqlServer` and `ConnectionStrings__OperationsSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite` and `ConnectionStrings__OperationsSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
+For SQL Server configure three **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer` and `ConnectionStrings__KnowledgeSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite` and `ConnectionStrings__OperationsSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
 
 ## Ticket workflow and SLA
 
@@ -89,14 +118,13 @@ dotnet build src/ServiceDesk.Web/ServiceDesk.Web.csproj
 dotnet test tests/ServiceDesk.Tests/ServiceDesk.Tests.csproj
 ```
 
-Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. Manual UI and WebSocket verification are still required.
+Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, knowledge, assistant, assets and reports). Local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
 
 ## Roadmap
 
-- Persistent notifications, knowledge base and asset history.
-- Configurable business-hours SLAs and escalation.
+- External SMTP email delivery, holidays/timezone calendars, historical SLA metrics and persistent email delivery audit.
 - EF migrations, SQL Server integration tests, backup/restore and administrative audit trail.
-- Browser end-to-end testing, Docker deployment, monitoring and security review.
-- Optional AI-assisted ticket classification and solution suggestions.
+- Expanded browser coverage, production container hardening, monitoring and security review.
+- AI evaluation, knowledge permissions and improved retrieval.
 
 **Local development prototype — not production-ready.** Do not expose demo accounts, the development launch profile or local databases on the internet.

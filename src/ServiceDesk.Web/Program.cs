@@ -25,6 +25,15 @@ builder.Services.ConfigureApplicationCookie(o => {
 builder.Services.AddAuthorization();
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 builder.Services.AddSignalR();
+builder.Services.AddOpenApi();
+builder.Services.AddDbContext<KnowledgeDb>(o => {
+    var sql = builder.Configuration.GetConnectionString("KnowledgeSqlServer");
+    if (!string.IsNullOrWhiteSpace(sql)) o.UseSqlServer(sql);
+    else o.UseSqlite(builder.Configuration.GetConnectionString("KnowledgeSqlite") ?? "Data Source=knowledge.db");
+});
+builder.Services.AddHttpClient<TicketAssistant>(c => c.Timeout=TimeSpan.FromSeconds(45));
+builder.Services.AddScoped<DeskNotifications>();
+builder.Services.AddHostedService<SlaWorker>();
 builder.Services.AddDbContext<OperationsDb>(o => {
     var operationsSql = builder.Configuration.GetConnectionString("OperationsSqlServer");
     if (!string.IsNullOrWhiteSpace(operationsSql)) o.UseSqlServer(operationsSql);
@@ -42,6 +51,9 @@ await using (var scope = app.Services.CreateAsyncScope())
     var operations = scope.ServiceProvider.GetRequiredService<OperationsDb>();
     await operations.Database.EnsureCreatedAsync();
     if (demo) await OperationsSeed.Initialize(scope.ServiceProvider);
+    var knowledge = scope.ServiceProvider.GetRequiredService<KnowledgeDb>();
+    await knowledge.Database.EnsureCreatedAsync();
+    if (demo) await KnowledgeSeed.Initialize(knowledge);
 }
 app.UseExceptionHandler(a => a.Run(async c => { c.Response.StatusCode = 500; await c.Response.WriteAsJsonAsync(new { error = "Unexpected server error." }); }));
 if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
@@ -79,6 +91,9 @@ app.MapGet("/api/auth/me", async (HttpContext ctx, UserManager<AppUser> users) =
 }).RequireAuthorization();
 app.MapTicketEndpoints();
 app.MapOperationsEndpoints();
+app.MapKnowledgeEndpoints();
+app.MapReportingEndpoints();
+if (app.Environment.IsDevelopment()) app.MapOpenApi().RequireAuthorization(policy=>policy.RequireRole("Admin"));
 app.MapHub<DeskHub>("/hubs/desk", o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization();
 app.Run();
 public partial class Program { }

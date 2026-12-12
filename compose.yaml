@@ -1,0 +1,16 @@
+services:
+  relay:
+    build: .
+    ports:
+      - "127.0.0.1:5080:5080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Demo__Enabled: "true"
+      Ollama__Enabled: "false"
+      ConnectionStrings__Sqlite: "Data Source=/data/servicedesk.db"
+      ConnectionStrings__OperationsSqlite: "Data Source=/data/operations.db"
+      ConnectionStrings__KnowledgeSqlite: "Data Source=/data/knowledge.db"
+    volumes:
+      - relay_data:/data
+volumes:
+  relay_data:

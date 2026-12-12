@@ -1,0 +1,9 @@
+**/bin
+**/obj
+**/node_modules
+**/wwwroot
+**/*.db*
+**/.env
+.git
+frontend/playwright-report
+frontend/test-results

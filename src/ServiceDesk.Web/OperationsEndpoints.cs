@@ -82,10 +82,10 @@ public static class OperationsEndpoints
             await DeskHub.Notify(hub,ticket.RequesterId);return Results.Ok();
         });
         staff.MapGet("/assets",async(OperationsDb db)=>Results.Ok(await db.Assets.AsNoTracking().OrderBy(a=>a.Tag).ToListAsync()));
-        staff.MapPost("/assets",async(AssetInput input,OperationsDb db,UserManager<AppUser> users)=>await WriteAsset(null,input,db,users));
-        staff.MapPut("/assets/{id:int}",async(int id,AssetInput input,OperationsDb db,UserManager<AppUser> users)=>await WriteAsset(id,input,db,users));
+        staff.MapPost("/assets",async(AssetInput input,OperationsDb db,UserManager<AppUser> users,DeskNotifications notifications,ClaimsPrincipal principal)=>await WriteAsset(null,input,db,users,notifications,principal));
+        staff.MapPut("/assets/{id:int}",async(int id,AssetInput input,OperationsDb db,UserManager<AppUser> users,DeskNotifications notifications,ClaimsPrincipal principal)=>await WriteAsset(id,input,db,users,notifications,principal));
     }
-    private static async Task<IResult> WriteAsset(int? id,AssetInput input,OperationsDb db,UserManager<AppUser> users)
+    private static async Task<IResult> WriteAsset(int? id,AssetInput input,OperationsDb db,UserManager<AppUser> users,DeskNotifications notifications,ClaimsPrincipal principal)
     {
         if(!Valid(input.Tag,40)||!Valid(input.Name,120)||!AssetTypes.Contains(input.Type)||!AssetStatuses.Contains(input.Status)||(input.Notes?.Length??0)>1000)return Error("Valid tag, name, type, status and notes (max 1000) required.");
         var owner=string.IsNullOrWhiteSpace(input.OwnerId)?null:input.OwnerId;
@@ -95,8 +95,11 @@ public static class OperationsEndpoints
         var asset=id.HasValue?await db.Assets.FindAsync(id.Value):new Asset();
         if(asset is null)return Results.NotFound();
         if(id.HasValue&&asset.Version!=input.Version)return Conflict();
+        var before=id.HasValue?asset.Status:"New asset";
         if(!id.HasValue)db.Assets.Add(asset);
         asset.Tag=input.Tag!.Trim().ToUpperInvariant();asset.Name=input.Name!.Trim();asset.Type=input.Type!;asset.Status=input.Status!;asset.OwnerId=owner;asset.DepartmentId=input.DepartmentId;asset.Notes=input.Notes?.Trim()??"";asset.Version=Guid.NewGuid();
-        return await Save(db)?Results.Ok(asset):Conflict();
+        if(!await Save(db))return Conflict();
+        await notifications.AssetChanged(asset,users.GetUserId(principal)!,before);
+        return Results.Ok(asset);
     }
 }
