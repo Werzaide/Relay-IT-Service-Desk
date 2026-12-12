@@ -14,7 +14,7 @@ public static class ActivityEndpoints
             if(string.IsNullOrWhiteSpace(input.Title)||input.Title.Length>120||(input.Description?.Length??0)>4000)return Error("Enter a subject (max 120) and description (max 4000).");
             try{return Results.Ok(await assistant.Suggest(input,ct));}
             catch(AssistantUnavailable ex){return Results.Json(new{error=ex.Message},statusCode:ex.Status);}
-        });
+        }).RequireRateLimiting("assistant");
         api.MapGet("/notifications",async(ActivityDb db,ClaimsPrincipal p)=>{
             var uid=Id(p);var q=db.Notices.AsNoTracking().Where(n=>n.UserId==uid);
             return Results.Ok(new{unread=await q.CountAsync(n=>!n.Read),items=await q.OrderByDescending(n=>n.CreatedUtc).ThenByDescending(n=>n.Id).Take(100).Select(n=>new{n.Id,n.TicketId,n.Message,n.CreatedUtc,n.Read}).ToListAsync()});

@@ -95,8 +95,27 @@ class Integration(unittest.TestCase):
         self.assertFalse(requester.request("/api/sla/policy")["businessHours"])
         admin.request("/openapi/v1.json")
         requester.request("/openapi/v1.json",expected=403)
+        # Security and account management
+        self.assertEqual(anonymous.request("/api/ready")["status"],"ready")
+        requester.request("/api/admin/security/audit",expected=403)
+        agent.request("/api/admin/security/status",expected=403)
+        status=admin.request("/api/admin/security/status")
+        self.assertFalse(status["emailEnabled"])
+        self.assertGreater(status["runtime"]["requests"],0)
+        second.request("/api/account/password","POST",{"currentPassword":"incorrect","newPassword":"NewPassword!2026Strong"},expected=400)
+        second.request("/api/account/password","POST",{"currentPassword":"TestOnly!2026Strong","newPassword":"NewPassword!2026Strong"})
+        second.request("/api/auth/me",expected=401)
+        second.login("second@desk.local","NewPassword!2026Strong")
         second.request("/api/auth/logout","POST",{})
         second.request("/api/auth/me",expected=401)
+        audit=admin.request("/api/admin/security/audit")
+        self.assertTrue(any("POST /api/admin/users"==a["operation"] for a in audit["items"]))
+        self.assertTrue(any("/api/account/password" in a["operation"] for a in audit["items"]))
+        self.assertNotIn("NewPassword!",json.dumps(audit))
+        self.assertNotIn("TestOnly!",json.dumps(audit))
+        for _ in range(10):
+            requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False})
+        requester.request("/api/assistant","POST",{"title":"Test","description":"Example request","useAi":False},expected=429)
 
 if __name__=="__main__":
     for i in range(60):

@@ -7,3 +7,8 @@
 .git
 frontend/playwright-report
 frontend/test-results
+
+**/.env.*
+**/*.pfx
+**/*.pem
+certs/

@@ -30,8 +30,29 @@ jobs:
           export ConnectionStrings__Sqlite="Data Source=$RUNNER_TEMP/relay-core.db"
           export ConnectionStrings__OperationsSqlite="Data Source=$RUNNER_TEMP/relay-ops.db"
           export ConnectionStrings__KnowledgeSqlite="Data Source=$RUNNER_TEMP/relay-knowledge.db"
+          export ConnectionStrings__SecuritySqlite="Data Source=$RUNNER_TEMP/relay-security.db"
           dotnet run --no-build --configuration Release --project src/ServiceDesk.Web/ServiceDesk.Web.csproj --launch-profile Local > "$RUNNER_TEMP/relay.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/relay.log"' EXIT
           python3 tests/integration.py
           npm --prefix frontend test
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start local demo container
+        run: docker compose up -d --build
+      - name: Check readiness and frontend
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:5080/api/ready; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:5080/api/ready
+          curl -fsS http://localhost:5080/ | grep -q Relay
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker compose logs --tail=80
+          docker compose down -v

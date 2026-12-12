@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/Werzaide/Relay-IT-Service-Desk/actions/workflows/ci.yml/badge.svg)
 
-**Relay v0.3** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
+**Relay v0.4** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
 
 ## Quick start
 
@@ -34,7 +34,7 @@ Password for all three: `DemoOnly!2026`.
 - SignalR sends generic ticket-change notifications and refreshes the queue. Ticket content is fetched separately through authorized REST endpoints. Notifications are transient, not a persistent notification inbox.
 - SQLite by default, configurable SQL Server providers.
 
-## New in v0.3
+## Current features
 
 - **Ticket assistant:** live OpenRouter advice embedded in New ticket; automatic debounced requests when the server enables cloud AI, clear notice before entering text, manual application of suggested category/priority. Cloud failures are displayed directly; tickets can still be submitted.
 - **Notification inbox:** persistent per-user unread/read activity; background SLA escalation alerts assigned technicians or administrators for unassigned overdue tickets, with deduplication per deadline/recipient.
@@ -44,7 +44,7 @@ Password for all three: `DemoOnly!2026`.
 - **API explorer:** admin-only OpenAPI JSON and an interactive read-only explorer in Reports, in Development.
 - **Docker:** local demo stack with persistent SQLite volume; Playwright Chromium browser tests in CI.
 
-External email delivery is not implemented. Notification inbox and escalation work independently of email.
+Optional SMTP email delivery, independent of the notification inbox, is now available when configured.
 
 ### Optional free cloud AI (OpenRouter)
 
@@ -74,7 +74,7 @@ Set `Sla__BusinessHours=true`, `Sla__StartHour=9` and `Sla__EndHour=17` before l
 docker compose up --build
 ```
 
-Open http://localhost:5080. All three SQLite databases are persisted in the named volume. Demo accounts are public; the port is bound to host loopback only. Do not expose this container publicly.
+Open http://localhost:5080. All four SQLite databases are persisted in the named volume. Demo accounts are public; the port is bound to host loopback only. Do not expose this container publicly.
 
 ## Architecture
 
@@ -102,9 +102,9 @@ Vite outputs the UI into the backend's generated `wwwroot` directory. The fronte
 
 ## Data and upgrade from v0.1
 
-The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for notifications and asset history. The filename and existing connection settings are retained for upgrade compatibility. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. Back up all three before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
+The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for notifications and asset history. The filename and existing connection settings are retained for upgrade compatibility. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. v0.4 adds `security.db` for administrative audit and email delivery records. Back up all four before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
 
-For SQL Server configure three **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer` and `ConnectionStrings__KnowledgeSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite`, `ConnectionStrings__OperationsSqlite` and `ConnectionStrings__KnowledgeSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
+For SQL Server configure four **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer` `ConnectionStrings__KnowledgeSqlServer` and `ConnectionStrings__SecuritySqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite`, `ConnectionStrings__OperationsSqlite` `ConnectionStrings__KnowledgeSqlite` and `ConnectionStrings__SecuritySqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
 
 ## Ticket workflow and SLA
 
@@ -135,9 +135,46 @@ Run `python3 tests/integration.py` only against a fresh local demo instance. It 
 
 ## Roadmap
 
-- External SMTP email delivery, holidays/timezone calendars, historical SLA metrics and persistent email delivery audit.
+- Holidays/timezone calendars, historical SLA metrics and expanded email delivery management.
 - EF migrations, SQL Server integration tests, backup/restore and administrative audit trail.
 - Expanded browser coverage, production container hardening, monitoring and security review.
 - AI evaluation and more robust provider integration.
 
 **Local development prototype — not production-ready.** Do not expose demo accounts, the development launch profile or local databases on the internet.
+
+
+## v0.4 — Enterprise security & operations
+
+- **Account:** self-service password change; the current password is required and existing sessions are invalidated. Eight-hour sliding cookie lifetime.
+- **Security:** administrator-only audit of authentication, account and administrative mutation requests (method, route, target ID, result, timestamp and trace ID). No password, API key, request body or query string is recorded. Login audit records use an anonymous actor because identity is established during login. Audit is best-effort, not a tamper-proof compliance ledger.
+- **Operational status:** process-local request count, average request duration, server error count, uptime, AI configuration and email delivery counts. `/api/health` is liveness; `/api/ready` checks connectivity to all four databases. Neither public endpoint exposes credentials or diagnostic details.
+- **Rate limits:** 30 login attempts/minute per IP, 12 assistant requests/minute per account, 5 password changes/5 minutes per account. In-memory, single-instance limits; no queued requests. Existing Identity lockout still applies.
+- **Email:** optional SMTP STARTTLS worker for recent notification events, up to three attempts with backoff; no ticket content or credentials in email body. The worker considers notices from the last 24 hours, skips demo addresses and users no longer authorized for the ticket. Delivery is best-effort and may duplicate on a crash after SMTP acceptance. Single worker instance only; not a distributed queue. Configuration is off by default.
+- **Docker:** non-root app, dropped Linux capabilities, no-new-privileges, persistent data-protection key directory, and CI container smoke test.
+
+### Email configuration (optional)
+
+Add these settings to your existing local `.env` and recreate the container. Use your provider's SMTP settings and an app-specific password if required. Do not commit credentials.
+
+```dotenv
+Email__Enabled=true
+Email__Host=smtp.example.com
+Email__Port=587
+Email__From=relay@example.com
+Email__Username=relay@example.com
+Email__Password=REPLACE_WITH_SMTP_PASSWORD
+```
+
+STARTTLS is enabled by default; port 465 implicit TLS is not supported by this implementation. Live SMTP delivery needs validation against your provider. Demo `*.local` recipients are skipped. The Security page shows aggregate delivery states, not provider error payloads.
+
+### Separate production deployment (HTTPS)
+
+Use a fresh production volume, never the demo volume. The supplied `compose.production.yaml` is an example for single-host HTTPS deployment, bound to loopback by default. It requires a valid PFX certificate at `certs/relay.pfx` and a matching hostname. Copy `.env.production.example` to `.env.production`, replace placeholders, and run:
+
+```sh
+docker compose --env-file .env.production -f compose.production.yaml up -d --build
+```
+
+The initial administrator is bootstrapped from the environment only if no administrator exists. Demo accounts are rejected in Production. After first successful startup remove the bootstrap password from the local env file and recreate the container; it is no longer needed. Use a valid password satisfying Identity policy. Do not reuse demo credentials. Production cookies require HTTPS. The key ring persists under /data/keys; keys are not encrypted at rest by default, so restrict volume/host access. Use separate credentials, backups and infrastructure-level TLS and access controls before exposing the service publicly.
+
+This is a deployment template, not a hosted service or a claim of production readiness. Live SMTP, production TLS, SQL Server and a full security review require independent validation. No real external credentials are needed in CI.

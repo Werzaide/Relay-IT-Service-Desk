@@ -1,0 +1,38 @@
+services:
+  relay:
+    build: .
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:5443:5443"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: https://+:5443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/relay.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: "${Relay__CertificatePassword:?Set Relay__CertificatePassword}"
+      AllowedHosts: "${Relay__AllowedHosts:-localhost}"
+      Demo__Enabled: "false"
+      Bootstrap__AdminEmail: "${Bootstrap__AdminEmail:-}"
+      Bootstrap__AdminPassword: "${Bootstrap__AdminPassword:-}"
+      Security__KeysPath: /data/keys
+      ConnectionStrings__Sqlite: "Data Source=/data/servicedesk.db"
+      ConnectionStrings__OperationsSqlite: "Data Source=/data/operations.db"
+      ConnectionStrings__KnowledgeSqlite: "Data Source=/data/knowledge.db"
+      ConnectionStrings__SecuritySqlite: "Data Source=/data/security.db"
+      OpenRouter__Enabled: "${OpenRouter__Enabled:-false}"
+      OpenRouter__ApiKey: "${OpenRouter__ApiKey:-}"
+      Email__Enabled: "${Email__Enabled:-false}"
+      Email__Host: "${Email__Host:-}"
+      Email__Port: "${Email__Port:-587}"
+      Email__From: "${Email__From:-}"
+      Email__Username: "${Email__Username:-}"
+      Email__Password: "${Email__Password:-}"
+    volumes:
+      - relay_production_data:/data
+      - ./certs/relay.pfx:/certs/relay.pfx:ro
+volumes:
+  relay_production_data:

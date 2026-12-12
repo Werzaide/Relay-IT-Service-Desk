@@ -36,5 +36,24 @@ public static class Seed
         }
         await db.SaveChangesAsync();
     }
+    public static async Task BootstrapProduction(IServiceProvider sp,IConfiguration config)
+    {
+        var users=sp.GetRequiredService<UserManager<AppUser>>();
+        foreach(var email in new[]{"admin@desk.local","agent@desk.local","requester@desk.local"})
+            if(await users.FindByEmailAsync(email)!=null) throw new InvalidOperationException("Demo accounts are not allowed in production. Use a separate production database.");
+        if((await users.GetUsersInRoleAsync("Admin")).Count>0)return;
+        var emailValue=config["Bootstrap:AdminEmail"];
+        var password=config["Bootstrap:AdminPassword"];
+        if(!System.Net.Mail.MailAddress.TryCreate(emailValue,out var address)||string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException("First production startup requires Bootstrap__AdminEmail and Bootstrap__AdminPassword.");
+        if(address.Address.EndsWith("@desk.local",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Use a non-demo administrator address.");
+        var db=sp.GetRequiredService<DeskDb>();
+        await using var tx=await db.Database.BeginTransactionAsync();
+        if(await users.FindByEmailAsync(address.Address)!=null)throw new InvalidOperationException("Bootstrap email already exists without an administrator role.");
+        var admin=new AppUser{UserName=address.Address,Email=address.Address};
+        Check(await users.CreateAsync(admin,password));
+        Check(await users.AddToRoleAsync(admin,"Admin"));
+        await tx.CommitAsync();
+    }
     private static void Check(IdentityResult r) { if (!r.Succeeded) throw new InvalidOperationException(string.Join("; ",r.Errors.Select(e=>e.Description))); }
 }

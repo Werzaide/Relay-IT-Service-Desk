@@ -44,6 +44,13 @@ test('admin workspace: theme, assistant, inventory and reports',async({page})=>{
  expect((await download).suggestedFilename()).toBe('relay-tickets.xlsx');
  await page.getByRole('button',{name:'Open notifications'}).click();
  await expect(page.getByRole('heading',{name:'Notifications'})).toBeVisible();
+ await page.getByRole('button',{name:'Security',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Security & operations'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Administrative audit'})).toBeVisible();
+ await expect(page.getByText('POST /api/admin/users',{exact:true}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Account',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'My account'})).toBeVisible();
+ await expect(page.getByLabel('Current password',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Sign out'}).click();
  await expect(page.getByRole('heading',{name:'Welcome back.'})).toBeVisible();
 });
