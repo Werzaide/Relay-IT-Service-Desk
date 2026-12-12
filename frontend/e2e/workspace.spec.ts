@@ -13,16 +13,16 @@ test('admin workspace: theme, articles, assistant, inventory and reports',async(
  await expect(page.getByRole('button',{name:/Troubleshoot a VPN connection/})).toBeVisible();
  await page.getByRole('button',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'New ticket',exact:true}).click();
- await page.getByLabel('Subject').fill('DNS lookup fails');
- await page.getByLabel('Description').fill('DNS resolution is unavailable on my computer.');
- await page.getByLabel(/Enable live AI suggestions/).check();
+ await page.getByLabel('Subject',{exact:true}).fill('DNS lookup fails');
+ await page.getByLabel('Description',{exact:true}).fill('DNS resolution is unavailable on my computer.');
+ await expect(page.getByRole('checkbox')).toHaveCount(0);
  await expect(page.getByText('AI unavailable',{exact:true})).toBeVisible({timeout:15000});
  await expect(page.getByText(/OpenRouter is not configured/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Create ticket',exact:true})).toBeEnabled();
  // Simulate a successful provider response without spending a real API quota.
  let sent=0;
  await page.route('**/api/assistant',async route=>{
-   const body=route.request().postDataJSON();expect(body.cloudConsent).toBe(true);expect(body.description).toContain('DNS');
+   const body=route.request().postDataJSON();expect(body.useCloud).toBe(true);expect(body.description).toContain('DNS');
    sent++;
    await route.fulfill({json:{category:'Network',priority:'High',suggestion:'Check your configured DNS resolver using nslookup.',source:'OpenRouter · test model',articleIds:[]}});
  });

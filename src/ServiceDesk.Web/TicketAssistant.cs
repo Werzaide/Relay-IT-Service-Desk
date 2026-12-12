@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ServiceDesk.Domain;
 namespace ServiceDesk.Web;
-public sealed record AssistantInput(string? Title,string? Description,bool UseAi=false,bool UseCloud=false,bool CloudConsent=false);
+public sealed record AssistantInput(string? Title,string? Description,bool UseAi=false,bool UseCloud=false);
 public sealed record AssistantResult(string Category,string Priority,string Suggestion,string Source,int[] ArticleIds);
 public sealed class AssistantUnavailable(int status,string message):Exception(message){public int Status=>status;}
 public sealed class TicketAssistant(HttpClient http,IConfiguration config,KnowledgeDb db)
@@ -41,7 +41,6 @@ public sealed class TicketAssistant(HttpClient http,IConfiguration config,Knowle
     }
     private async Task<AssistantResult> Cloud(AssistantInput input,CancellationToken ct){
         var key=config["OpenRouter:ApiKey"];
-        if(!input.CloudConsent)throw new AssistantUnavailable(400,"Explicit consent is required before sending ticket text to an external AI provider.");
         if(!config.GetValue<bool>("OpenRouter:Enabled")||string.IsNullOrWhiteSpace(key))
             throw new AssistantUnavailable(503,"OpenRouter is not configured. Set OpenRouter__Enabled and OpenRouter__ApiKey, then restart Relay.");
         try{
@@ -60,7 +59,7 @@ public sealed class TicketAssistant(HttpClient http,IConfiguration config,Knowle
             if(!response.IsSuccessStatusCode){
                 var status=(int)response.StatusCode;
                 throw new AssistantUnavailable(status==429?429:502,status switch{
-                    401=>"OpenRouter rejected the API key (401). Check the key and restart Relay.",
+                    401=>"OpenRouter rejected the API key (401). Check the key in .env or your server environment; recreate the Docker container after changing it.",
                     402=>"OpenRouter account or key has a credit restriction (402). Check your account settings.",
                     403=>"OpenRouter denied the request (403). Check account and model settings.",
                     429=>"OpenRouter rate limit or free-model capacity reached (429). Try again later.",
