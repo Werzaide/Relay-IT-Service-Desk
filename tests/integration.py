@@ -81,6 +81,8 @@ class Integration(unittest.TestCase):
         hint=requester.request("/api/assistant","POST",{"title":"VPN connection fails","description":"The VPN network is unavailable","useAi":False})
         self.assertEqual(hint["category"],"Network")
         self.assertEqual(hint["source"],"Rules")
+        offline_cloud=requester.request("/api/assistant","POST",{"title":"VPN connection fails","description":"The VPN network is unavailable","useCloud":True})
+        self.assertEqual(offline_cloud["source"],"Rules (cloud not configured)")
         requester.request("/api/reports/summary",expected=403)
         self.assertTrue(agent.request("/api/reports/tickets/xlsx").startswith(b"PK"))
         self.assertTrue(agent.request("/api/reports/tickets/pdf").startswith(b"%PDF-"))
