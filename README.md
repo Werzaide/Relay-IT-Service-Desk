@@ -36,8 +36,7 @@ Password for all three: `DemoOnly!2026`.
 
 ## New in v0.3
 
-- **Knowledge base:** searchable published articles and staff-managed drafts; concurrent article edits are checked.
-- **Ticket assistant:** live OpenRouter advice embedded in New ticket; automatic debounced requests when the server enables cloud AI, clear notice before entering text, manual application of suggested category/priority. Cloud failures are displayed directly, never substituted with knowledge articles.
+- **Ticket assistant:** live OpenRouter advice embedded in New ticket; automatic debounced requests when the server enables cloud AI, clear notice before entering text, manual application of suggested category/priority. Cloud failures are displayed directly; tickets can still be submitted.
 - **Notification inbox:** persistent per-user unread/read activity; background SLA escalation alerts assigned technicians or administrators for unassigned overdue tickets, with deduplication per deadline/recipient.
 - **Business-hours SLA:** optional Monday–Friday schedule in UTC, configured server-side. Holidays and timezone calendars are not implemented.
 - **Asset history:** maintenance entries and best-effort status-change audit records.
@@ -57,7 +56,7 @@ $env:OpenRouter__ApiKey = Read-Host "OpenRouter API key" -MaskInput
 .\Start.cmd
 ```
 
-For Docker, configure the key once in a local `.env` file next to `compose.yaml` (copy `.env.example` to `.env` and replace the placeholder). Run `docker compose up -d --build --force-recreate` after changing the key. Compose forwards the configuration to the backend. PowerShell environment variables override `.env`; remove stale variables with `Remove-Item Env:OpenRouter__ApiKey, Env:OpenRouter__Enabled -ErrorAction SilentlyContinue` before recreating the container if needed. A 401 means the upstream provider rejected the credential; check https://openrouter.ai/keys. Do not commit keys or expose them to the frontend. Open New ticket and enter a subject and description; live AI suggestions start automatically without any checkbox. Relay waits 2.5 seconds after typing stops before sending the draft, cancels stale browser requests, and caches successful answers within the open form. The subject and description are sent to an external provider; use fictional, non-sensitive demo data only. Knowledge articles, accounts and ticket history are not sent. When the cloud is not configured, unavailable or returns invalid data, Relay displays an explicit error and allows manual ticket creation. The actual model response is shown with its model identifier; no knowledge-base text is substituted.
+For Docker, configure the key once in a local `.env` file next to `compose.yaml` (copy `.env.example` to `.env` and replace the placeholder). Run `docker compose up -d --build --force-recreate` after changing the key. Compose forwards the configuration to the backend. PowerShell environment variables override `.env`; remove stale variables with `Remove-Item Env:OpenRouter__ApiKey, Env:OpenRouter__Enabled -ErrorAction SilentlyContinue` before recreating the container if needed. A 401 means the upstream provider rejected the credential; check https://openrouter.ai/keys. Do not commit keys or expose them to the frontend. Open New ticket and enter a subject and description; live AI suggestions start automatically without any checkbox. Relay waits 2.5 seconds after typing stops before sending the draft, cancels stale browser requests, and caches successful answers within the open form. The subject and description are sent to an external provider; use fictional, non-sensitive demo data only. Account details and ticket history are not sent. When the cloud is not configured, unavailable or returns invalid data, Relay displays an explicit error and allows manual ticket creation. The actual model response is shown with its model identifier; there is no article retrieval or knowledge base.
 
 If Compose reports "no configuration file provided", run `git pull origin main` from the repository root and check that `compose.yaml` exists. Use `docker compose -f ./compose.yaml up --build` from that directory.
 
@@ -103,9 +102,9 @@ Vite outputs the UI into the backend's generated `wwwroot` directory. The fronte
 
 ## Data and upgrade from v0.1
 
-The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for articles, notifications and asset history. Back up all three before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
+The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for notifications and asset history. The filename and existing connection settings are retained for upgrade compatibility. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. Back up all three before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
 
-For SQL Server configure three **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer` and `ConnectionStrings__KnowledgeSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite` and `ConnectionStrings__OperationsSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
+For SQL Server configure three **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer` and `ConnectionStrings__KnowledgeSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite`, `ConnectionStrings__OperationsSqlite` and `ConnectionStrings__KnowledgeSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
 
 ## Ticket workflow and SLA
 
@@ -132,13 +131,13 @@ dotnet build src/ServiceDesk.Web/ServiceDesk.Web.csproj
 dotnet test tests/ServiceDesk.Tests/ServiceDesk.Tests.csproj
 ```
 
-Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, knowledge, inline assistant including simulated success and missing configuration, assets and reports). Live OpenRouter, local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
+Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, inline assistant including simulated success and missing configuration, assets and reports). Live OpenRouter, local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
 
 ## Roadmap
 
 - External SMTP email delivery, holidays/timezone calendars, historical SLA metrics and persistent email delivery audit.
 - EF migrations, SQL Server integration tests, backup/restore and administrative audit trail.
 - Expanded browser coverage, production container hardening, monitoring and security review.
-- AI evaluation, knowledge permissions and improved retrieval.
+- AI evaluation and more robust provider integration.
 
 **Local development prototype — not production-ready.** Do not expose demo accounts, the development launch profile or local databases on the internet.

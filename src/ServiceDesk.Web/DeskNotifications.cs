@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
 using ServiceDesk.Domain;
 namespace ServiceDesk.Web;
-public sealed class DeskNotifications(KnowledgeDb db,ILogger<DeskNotifications> logger)
+public sealed class DeskNotifications(ActivityDb db,ILogger<DeskNotifications> logger)
 {
     public async Task TicketChanged(Ticket ticket,string actor,string action){
         try{
@@ -30,7 +30,7 @@ public sealed class SlaWorker(IServiceScopeFactory scopes,IConfiguration config,
     private async Task Scan(CancellationToken ct){
         if(!config.GetValue("Sla:EscalationEnabled",true))return;
         await using var scope=scopes.CreateAsyncScope();
-        var core=scope.ServiceProvider.GetRequiredService<DeskDb>();var db=scope.ServiceProvider.GetRequiredService<KnowledgeDb>();
+        var core=scope.ServiceProvider.GetRequiredService<DeskDb>();var db=scope.ServiceProvider.GetRequiredService<ActivityDb>();
         var users=scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var hub=scope.ServiceProvider.GetRequiredService<IHubContext<DeskHub>>();
         var now=DateTime.UtcNow;

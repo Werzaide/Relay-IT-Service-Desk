@@ -26,7 +26,7 @@ builder.Services.AddAuthorization();
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 builder.Services.AddSignalR();
 builder.Services.AddOpenApi();
-builder.Services.AddDbContext<KnowledgeDb>(o => {
+builder.Services.AddDbContext<ActivityDb>(o => {
     var sql = builder.Configuration.GetConnectionString("KnowledgeSqlServer");
     if (!string.IsNullOrWhiteSpace(sql)) o.UseSqlServer(sql);
     else o.UseSqlite(builder.Configuration.GetConnectionString("KnowledgeSqlite") ?? "Data Source=knowledge.db");
@@ -51,9 +51,8 @@ await using (var scope = app.Services.CreateAsyncScope())
     var operations = scope.ServiceProvider.GetRequiredService<OperationsDb>();
     await operations.Database.EnsureCreatedAsync();
     if (demo) await OperationsSeed.Initialize(scope.ServiceProvider);
-    var knowledge = scope.ServiceProvider.GetRequiredService<KnowledgeDb>();
-    await knowledge.Database.EnsureCreatedAsync();
-    if (demo) await KnowledgeSeed.Initialize(knowledge);
+    var activity = scope.ServiceProvider.GetRequiredService<ActivityDb>();
+    await activity.Database.EnsureCreatedAsync();
 }
 app.UseExceptionHandler(a => a.Run(async c => { c.Response.StatusCode = 500; await c.Response.WriteAsJsonAsync(new { error = "Unexpected server error." }); }));
 if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
@@ -91,7 +90,7 @@ app.MapGet("/api/auth/me", async (HttpContext ctx, UserManager<AppUser> users) =
 }).RequireAuthorization();
 app.MapTicketEndpoints();
 app.MapOperationsEndpoints();
-app.MapKnowledgeEndpoints();
+app.MapActivityEndpoints();
 app.MapReportingEndpoints();
 if (app.Environment.IsDevelopment()) app.MapOpenApi().RequireAuthorization(policy=>policy.RequireRole("Admin"));
 app.MapHub<DeskHub>("/hubs/desk", o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization();

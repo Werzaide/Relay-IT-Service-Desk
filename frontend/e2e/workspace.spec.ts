@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('admin workspace: theme, articles, assistant, inventory and reports',async({page})=>{
+test('admin workspace: theme, assistant, inventory and reports',async({page})=>{
  await page.goto('/');
  await page.getByLabel('Work email').fill('admin@desk.local');
  await page.getByLabel('Password',{exact:true}).fill('DemoOnly!2026');
@@ -8,10 +8,7 @@ test('admin workspace: theme, articles, assistant, inventory and reports',async(
  const initial=await page.locator('html').getAttribute('data-theme');
  await page.getByRole('button',{name:'Toggle theme'}).click();
  await expect(page.locator('html')).toHaveAttribute('data-theme',initial==='dark'?'light':'dark');
- await page.getByRole('button',{name:'Knowledge',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Knowledge base'})).toBeVisible();
- await expect(page.getByRole('button',{name:/Troubleshoot a VPN connection/})).toBeVisible();
- await page.getByRole('button',{name:'Overview',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Knowledge',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'New ticket',exact:true}).click();
  await page.getByLabel('Subject',{exact:true}).fill('DNS lookup fails');
  await page.getByLabel('Description',{exact:true}).fill('DNS resolution is unavailable on my computer.');
@@ -24,14 +21,14 @@ test('admin workspace: theme, articles, assistant, inventory and reports',async(
  await page.route('**/api/assistant',async route=>{
    const body=route.request().postDataJSON();expect(body.useCloud).toBe(true);expect(body.description).toContain('DNS');
    sent++;
-   await route.fulfill({json:{category:'Network',priority:'High',suggestion:'Check your configured DNS resolver using nslookup.',source:'OpenRouter · test model',articleIds:[]}});
+   await route.fulfill({json:{category:'Network',priority:'High',suggestion:'Check your configured DNS resolver using nslookup.',source:'OpenRouter · test model'}});
  });
  await page.getByRole('button',{name:'Retry AI'}).click();
  await expect(page.getByText('Check your configured DNS resolver using nslookup.')).toBeVisible({timeout:15000});
  expect(sent).toBe(1);
  await page.getByRole('button',{name:'Apply suggestions'}).click();
- await expect(page.getByLabel('Category')).toHaveValue('Network');
- await expect(page.getByLabel('Priority')).toHaveValue('High');
+ await expect(page.getByRole('dialog',{name:'Create a ticket'}).getByLabel('Category')).toHaveValue('Network');
+ await expect(page.getByRole('dialog',{name:'Create a ticket'}).getByLabel('Priority')).toHaveValue('High');
  await page.getByRole('button',{name:'Create ticket',exact:true}).click();
  await expect(page.getByRole('heading',{name:'DNS lookup fails'})).toBeVisible();
  await page.getByRole('button',{name:'Close',exact:true}).click();

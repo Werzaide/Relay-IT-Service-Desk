@@ -72,12 +72,10 @@ class Integration(unittest.TestCase):
         second.request("/api/auth/me",expected=401)
         second.login("second@desk.local","TestOnly!2026Strong")
         second.request("/api/assets")
-        # v0.3: published knowledge only, deterministic assistant and reports.
-        article=agent.request("/api/knowledge","POST",{"title":"Draft integration guide","category":"Network","body":"A draft article for verification.","published":False})
-        self.assertNotIn(article["id"],[a["id"] for a in requester.request("/api/knowledge")])
-        requester.request("/api/knowledge","POST",{"title":"Forbidden","category":"Other","body":"Not allowed","published":True},expected=403)
-        agent.request("/api/knowledge/"+str(article["id"]),"PUT",{"title":"Published integration guide","category":"Network","body":"Check approved network settings.","published":True,"version":article["version"]})
-        self.assertIn(article["id"],[a["id"] for a in requester.request("/api/knowledge")])
+        # The former knowledge module is no longer exposed.
+        requester.request("/api/knowledge",expected=404)
+        agent.request("/api/knowledge","POST",{"title":"Removed"},expected=404)
+        # Rules remain independent of stored articles; cloud AI is optional.
         hint=requester.request("/api/assistant","POST",{"title":"VPN connection fails","description":"The VPN network is unavailable","useAi":False})
         self.assertEqual(hint["category"],"Network")
         self.assertEqual(hint["source"],"Rules")
