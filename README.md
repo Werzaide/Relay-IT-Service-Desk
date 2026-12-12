@@ -37,7 +37,7 @@ Password for all three: `DemoOnly!2026`.
 ## New in v0.3
 
 - **Knowledge base:** searchable published articles and staff-managed drafts; concurrent article edits are checked.
-- **Ticket assistant:** rules-based category/priority suggestions and matching knowledge articles; optional free OpenRouter cloud AI or local Ollama generation. Users review suggestions and explicitly create tickets.
+- **Ticket assistant:** live OpenRouter advice embedded in New ticket; explicit per-draft consent, debounced requests, manual application of suggested category/priority. Cloud failures are displayed directly, never substituted with knowledge articles.
 - **Notification inbox:** persistent per-user unread/read activity; background SLA escalation alerts assigned technicians or administrators for unassigned overdue tickets, with deduplication per deadline/recipient.
 - **Business-hours SLA:** optional Monday–Friday schedule in UTC, configured server-side. Holidays and timezone calendars are not implemented.
 - **Asset history:** maintenance entries and best-effort status-change audit records.
@@ -57,13 +57,13 @@ $env:OpenRouter__ApiKey = Read-Host "OpenRouter API key" -MaskInput
 .\Start.cmd
 ```
 
-For Docker, set the same variables in PowerShell and run `docker compose up --build` instead. Compose forwards them to the backend. Do not commit keys or expose them to the frontend. Select OpenRouter in Assistant and explicitly consent before requesting a suggestion. The subject and description are sent to an external provider; use fictional, non-sensitive demo data only. Knowledge articles, accounts and ticket history are not sent. When the cloud is not configured, unavailable or returns invalid data, the assistant falls back to local rules. Local Ollama remains optional.
+For Docker, set the same variables in PowerShell and run `docker compose up --build` instead. Compose forwards them to the backend. Do not commit keys or expose them to the frontend. Open New ticket, enter a subject and description, and enable live AI suggestions. Relay waits 2.5 seconds after typing stops before sending the draft, cancels stale browser requests, and caches successful answers within the open form. The subject and description are sent to an external provider; use fictional, non-sensitive demo data only. Knowledge articles, accounts and ticket history are not sent. When the cloud is not configured, unavailable or returns invalid data, Relay displays an explicit error and allows manual ticket creation. The actual model response is shown with its model identifier; no knowledge-base text is substituted.
 
 If Compose reports "no configuration file provided", run `git pull origin main` from the repository root and check that `compose.yaml` exists. Use `docker compose -f ./compose.yaml up --build` from that directory.
 
 ### Optional local AI
 
-Install [Ollama](https://ollama.com/) on the same host, then run `ollama pull qwen2.5:3b`. Set `Ollama__Enabled=true` and optionally `Ollama__Model=qwen2.5:3b` in the environment before launching Relay. The assistant uses the local HTTP endpoint at 127.0.0.1:11434 only. Select Ollama in the assistant per request; when the model is unavailable or returns invalid data, the rule-based result is used. Do not send secrets in ticket text. AI responses are suggestions, not executed actions. In Docker, the loopback endpoint refers to the container; local AI is disabled by default.
+Install [Ollama](https://ollama.com/) on the same host, then run `ollama pull qwen2.5:3b`. Set `Ollama__Enabled=true` and optionally `Ollama__Model=qwen2.5:3b` in the environment before launching Relay. The assistant uses the local HTTP endpoint at 127.0.0.1:11434 only. The legacy local Ollama and rule-based API modes remain available for API clients; the ticket creation UI uses OpenRouter only. Do not send secrets in ticket text. AI responses are suggestions, not executed actions. In Docker, the loopback endpoint refers to the container; local AI is disabled by default.
 
 ### Optional business-hours SLA
 
@@ -132,7 +132,7 @@ dotnet build src/ServiceDesk.Web/ServiceDesk.Web.csproj
 dotnet test tests/ServiceDesk.Tests/ServiceDesk.Tests.csproj
 ```
 
-Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, knowledge, assistant, assets and reports). Live OpenRouter, local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
+Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, knowledge, inline assistant including simulated success and missing configuration, assets and reports). Live OpenRouter, local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
 
 ## Roadmap
 

@@ -11,12 +11,30 @@ test('admin workspace: theme, articles, assistant, inventory and reports',async(
  await page.getByRole('button',{name:'Knowledge',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Knowledge base'})).toBeVisible();
  await expect(page.getByRole('button',{name:/Troubleshoot a VPN connection/})).toBeVisible();
- await page.getByRole('button',{name:'Assistant',exact:true}).click();
- await page.getByLabel('Subject').fill('VPN connection fails');
- await page.getByLabel('Description').fill('The VPN network is unavailable on my computer.');
- await page.getByRole('button',{name:'Suggest next steps'}).click();
- await expect(page.getByRole('button',{name:'Create ticket',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Overview',exact:true}).click();
+ await page.getByRole('button',{name:'New ticket',exact:true}).click();
+ await page.getByLabel('Subject').fill('DNS lookup fails');
+ await page.getByLabel('Description').fill('DNS resolution is unavailable on my computer.');
+ await page.getByLabel(/Enable live AI suggestions/).check();
+ await expect(page.getByText('AI unavailable',{exact:true})).toBeVisible({timeout:15000});
+ await expect(page.getByText(/OpenRouter is not configured/)).toBeVisible();
+ await expect(page.getByRole('button',{name:'Create ticket',exact:true})).toBeEnabled();
+ // Simulate a successful provider response without spending a real API quota.
+ let sent=0;
+ await page.route('**/api/assistant',async route=>{
+   const body=route.request().postDataJSON();expect(body.cloudConsent).toBe(true);expect(body.description).toContain('DNS');
+   sent++;
+   await route.fulfill({json:{category:'Network',priority:'High',suggestion:'Check your configured DNS resolver using nslookup.',source:'OpenRouter · test model',articleIds:[]}});
+ });
+ await page.getByRole('button',{name:'Retry AI'}).click();
+ await expect(page.getByText('Check your configured DNS resolver using nslookup.')).toBeVisible({timeout:15000});
+ expect(sent).toBe(1);
+ await page.getByRole('button',{name:'Apply suggestions'}).click();
  await expect(page.getByLabel('Category')).toHaveValue('Network');
+ await expect(page.getByLabel('Priority')).toHaveValue('High');
+ await page.getByRole('button',{name:'Create ticket',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'DNS lookup fails'})).toBeVisible();
+ await page.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:'Assets',exact:true}).click();
  await expect(page.getByRole('heading',{name:'IT asset inventory'})).toBeVisible();
  await page.getByRole('button',{name:'Dell Latitude 5450'}).click();

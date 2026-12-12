@@ -1,9 +1,9 @@
 let csrf='';
 export class ApiError extends Error{constructor(public status:number,message:string){super(message)}}
-export async function api<T=void>(path:string,method='GET',body?:unknown):Promise<T>{
+export async function api<T=void>(path:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
  const headers:Record<string,string>={};
  if(method!=='GET'){headers['X-CSRF-TOKEN']=csrf;headers['Content-Type']='application/json'}
- const response=await fetch('/api'+path,{method,headers,credentials:'same-origin',body:method==='GET'?undefined:JSON.stringify(body??{})});
+ const response=await fetch('/api'+path,{method,headers,credentials:'same-origin',signal,body:method==='GET'?undefined:JSON.stringify(body??{})});
  const data=await response.json().catch(()=>null);
  if(!response.ok)throw new ApiError(response.status,data?.error||('Request failed ('+response.status+')'));
  return data as T;

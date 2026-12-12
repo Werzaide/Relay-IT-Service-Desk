@@ -21,7 +21,8 @@ public static class KnowledgeEndpoints
         staff.MapPut("/knowledge/{id:int}",async(int id,ArticleInput input,KnowledgeDb db,ClaimsPrincipal p)=>await WriteArticle(id,input,db,p));
         api.MapPost("/assistant",async(AssistantInput input,TicketAssistant assistant,CancellationToken ct)=>{
             if(string.IsNullOrWhiteSpace(input.Title)||input.Title.Length>120||(input.Description?.Length??0)>4000)return Error("Enter a subject (max 120) and description (max 4000).");
-            return Results.Ok(await assistant.Suggest(input,ct));
+            try{return Results.Ok(await assistant.Suggest(input,ct));}
+            catch(AssistantUnavailable ex){return Results.Json(new{error=ex.Message},statusCode:ex.Status);}
         });
         api.MapGet("/notifications",async(KnowledgeDb db,ClaimsPrincipal p)=>{
             var uid=Id(p);var q=db.Notices.AsNoTracking().Where(n=>n.UserId==uid);
