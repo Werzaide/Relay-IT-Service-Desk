@@ -72,7 +72,14 @@ test('admin workspace: theme, assistant, workflow and reports',async({page})=>{
  await page.getByRole('button',{name:'Security',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Security & operations'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Administrative audit'})).toBeVisible();
- await expect(page.getByText('POST /api/admin/users',{exact:true}).first()).toBeVisible();
+ const auditRow=page.getByRole('row').filter({has:page.getByText('Update assignment rule',{exact:true})}).first();
+ await expect(auditRow).toBeVisible();
+ await expect(auditRow.getByText('admin@desk.local',{exact:true})).toBeVisible();
+ await expect(auditRow.getByText('200 · Success',{exact:true})).toBeVisible();
+ await expect(auditRow.getByText('Trace ID',{exact:true})).toBeHidden();
+ await auditRow.getByText('Technical details',{exact:true}).click();
+ await expect(auditRow.getByText('Trace ID',{exact:true})).toBeVisible();
+ await auditRow.getByText('Technical details',{exact:true}).click();
  await page.getByRole('button',{name:'Account',exact:true}).click();
  await expect(page.getByRole('heading',{name:'My account'})).toBeVisible();
  await expect(page.getByLabel('Current password',{exact:true})).toBeVisible();

@@ -60,11 +60,15 @@ public static class SecurityEndpoints
             return Results.Ok();
         }).RequireAuthorization().RequireRateLimiting("password");
         var admin=app.MapGroup("/api/admin/security").RequireAuthorization(p=>p.RequireRole("Admin"));
-        admin.MapGet("/audit",async(SecurityDb db,int? page)=>{
+        admin.MapGet("/audit",async(SecurityDb db,DeskDb core,int? page)=>{
             var index=Math.Clamp(page??1,1,100000);
             var q=db.Audit.AsNoTracking();var total=await q.CountAsync();
             var items=await q.OrderByDescending(a=>a.Id).Skip((index-1)*50).Take(50).ToListAsync();
-            return Results.Ok(new{items,total,page=index,pageSize=50});
+            var ids=items.Where(a=>a.ActorId!="anonymous").Select(a=>a.ActorId).Distinct().ToArray();
+            var emails=await core.Users.AsNoTracking().Where(u=>ids.Contains(u.Id)).Select(u=>new{u.Id,u.Email}).ToDictionaryAsync(u=>u.Id,u=>u.Email);
+            var rows=items.Select(a=>new{a.Id,a.ActorId,a.Operation,a.Target,a.StatusCode,a.TraceId,a.CreatedUtc,
+                actorEmail=emails.GetValueOrDefault(a.ActorId)});
+            return Results.Ok(new{items=rows,total,page=index,pageSize=50});
         });
         admin.MapGet("/status",async(SecurityDb db,RuntimeMetrics metrics,IConfiguration config)=>{
             var states=await db.Deliveries.AsNoTracking().GroupBy(d=>d.State).Select(g=>new{state=g.Key,count=g.Count()}).ToListAsync();
