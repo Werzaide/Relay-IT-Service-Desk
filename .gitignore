@@ -8,3 +8,7 @@
 *.user
 .env
 TestResults/
+frontend/node_modules/
+frontend/dist/
+src/ServiceDesk.Web/wwwroot/
+__pycache__/

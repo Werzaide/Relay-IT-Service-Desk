@@ -7,11 +7,27 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install --no-audit --no-fund
+      - name: Type-check and build React frontend
+        run: npm --prefix frontend run build
       - run: dotnet build src/ServiceDesk.Web/ServiceDesk.Web.csproj --configuration Release
       - run: dotnet test tests/ServiceDesk.Tests/ServiceDesk.Tests.csproj --configuration Release
-      - run: node --check src/ServiceDesk.Web/wwwroot/app.js
+      - name: Integration tests against running app (SQLite)
+        shell: bash
+        run: |
+          export ConnectionStrings__Sqlite="Data Source=$RUNNER_TEMP/relay-core.db"
+          export ConnectionStrings__OperationsSqlite="Data Source=$RUNNER_TEMP/relay-ops.db"
+          dotnet run --no-build --configuration Release --project src/ServiceDesk.Web/ServiceDesk.Web.csproj --launch-profile Local > "$RUNNER_TEMP/relay.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/relay.log"' EXIT
+          python3 tests/integration.py

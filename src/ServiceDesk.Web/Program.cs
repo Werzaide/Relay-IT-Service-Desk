@@ -23,6 +23,13 @@ builder.Services.ConfigureApplicationCookie(o => {
     o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorization();
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+builder.Services.AddSignalR();
+builder.Services.AddDbContext<OperationsDb>(o => {
+    var operationsSql = builder.Configuration.GetConnectionString("OperationsSqlServer");
+    if (!string.IsNullOrWhiteSpace(operationsSql)) o.UseSqlServer(operationsSql);
+    else o.UseSqlite(builder.Configuration.GetConnectionString("OperationsSqlite") ?? "Data Source=operations.db");
+});
 builder.Services.AddAntiforgery(o => { o.HeaderName = "X-CSRF-TOKEN"; o.Cookie.SameSite = SameSiteMode.Strict; o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always; });
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 var app = builder.Build();
@@ -30,7 +37,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<DeskDb>();
     await db.Database.EnsureCreatedAsync();
-    await Seed.Initialize(scope.ServiceProvider, app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Demo:Enabled"));
+    var demo = app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Demo:Enabled");
+    await Seed.Initialize(scope.ServiceProvider, demo);
+    var operations = scope.ServiceProvider.GetRequiredService<OperationsDb>();
+    await operations.Database.EnsureCreatedAsync();
+    if (demo) await OperationsSeed.Initialize(scope.ServiceProvider);
 }
 app.UseExceptionHandler(a => a.Run(async c => { c.Response.StatusCode = 500; await c.Response.WriteAsJsonAsync(new { error = "Unexpected server error." }); }));
 if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
@@ -43,6 +54,7 @@ app.Use(async (ctx, next) => {
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.Use(async (ctx, next) => {
@@ -66,5 +78,7 @@ app.MapGet("/api/auth/me", async (HttpContext ctx, UserManager<AppUser> users) =
     return user is null ? Results.Unauthorized() : Results.Ok(new { id = user.Id, email = user.Email, roles = await users.GetRolesAsync(user) });
 }).RequireAuthorization();
 app.MapTicketEndpoints();
+app.MapOperationsEndpoints();
+app.MapHub<DeskHub>("/hubs/desk", o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization();
 app.Run();
 public partial class Program { }
