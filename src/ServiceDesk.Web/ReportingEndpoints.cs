@@ -38,7 +38,23 @@ public static class ReportFiles
             XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             string Clean(string s)=>new string(s.Where(c=>!char.IsControl(c)||c is '\n' or '\t' or '\r').ToArray());
             var all=new[]{Head}.Concat(rows);
-            var sheet=new XElement(ns+"worksheet",new XElement(ns+"cols",new XElement(ns+"col",new XAttribute("min",1),new XAttribute("max",1),new XAttribute("width",10),new XAttribute("customWidth",1)),new XElement(ns+"col",new XAttribute("min",2),new XAttribute("max",2),new XAttribute("width",52),new XAttribute("customWidth",1)),new XElement(ns+"col",new XAttribute("min",3),new XAttribute("max",8),new XAttribute("width",23),new XAttribute("customWidth",1))),new XElement(ns+"sheetData",all.Select((r,i)=>new XElement(ns+"row",new XAttribute("r",i+1),r.Select((v,j)=>new XElement(ns+"c",new XAttribute("r",((char)('A'+j)).ToString()+(i+1)),new XAttribute("t","inlineStr"),new XElement(ns+"is",new XElement(ns+"t",Clean(v))))))),new XElement(ns+"autoFilter",new XAttribute("ref",$"A1:H{rows.Count+1}")));
+            var columns=new XElement(ns+"cols",
+                new XElement(ns+"col",new XAttribute("min",1),new XAttribute("max",1),new XAttribute("width",10),new XAttribute("customWidth",1)),
+                new XElement(ns+"col",new XAttribute("min",2),new XAttribute("max",2),new XAttribute("width",52),new XAttribute("customWidth",1)),
+                new XElement(ns+"col",new XAttribute("min",3),new XAttribute("max",8),new XAttribute("width",23),new XAttribute("customWidth",1)));
+            var data=new XElement(ns+"sheetData");
+            int rowNumber=0;
+            foreach(var row in all){
+                rowNumber++;
+                var rowElement=new XElement(ns+"row",new XAttribute("r",rowNumber));
+                for(int j=0;j<row.Length;j++){
+                    var cell=new XElement(ns+"c",new XAttribute("r",((char)('A'+j)).ToString()+rowNumber),new XAttribute("t","inlineStr"),
+                        new XElement(ns+"is",new XElement(ns+"t",Clean(row[j]))));
+                    rowElement.Add(cell);
+                }
+                data.Add(rowElement);
+            }
+            var sheet=new XElement(ns+"worksheet",columns,data,new XElement(ns+"autoFilter",new XAttribute("ref",$"A1:H{rows.Count+1}")));
             Add("xl/worksheets/sheet1.xml",sheet.ToString(SaveOptions.DisableFormatting));
         }
         return buffer.ToArray();
