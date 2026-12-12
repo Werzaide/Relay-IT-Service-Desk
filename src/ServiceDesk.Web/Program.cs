@@ -30,6 +30,11 @@ builder.Services.ConfigureApplicationCookie(o => {
 });
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<RuntimeMetrics>();
+builder.Services.AddDbContext<WorkflowDb>(o=>{
+    var sql=builder.Configuration.GetConnectionString("WorkflowSqlServer");
+    if(!string.IsNullOrWhiteSpace(sql))o.UseSqlServer(sql);
+    else o.UseSqlite(builder.Configuration.GetConnectionString("WorkflowSqlite")??"Data Source=workflow.db");
+});
 builder.Services.AddDbContext<SecurityDb>(o => {
     var securitySql=builder.Configuration.GetConnectionString("SecuritySqlServer");
     if (!string.IsNullOrWhiteSpace(securitySql)) o.UseSqlServer(securitySql);
@@ -79,6 +84,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     var activity = scope.ServiceProvider.GetRequiredService<ActivityDb>();
     await activity.Database.EnsureCreatedAsync();
     await scope.ServiceProvider.GetRequiredService<SecurityDb>().Database.EnsureCreatedAsync();
+    await scope.ServiceProvider.GetRequiredService<WorkflowDb>().Database.EnsureCreatedAsync();
     if(!app.Environment.IsDevelopment()) await Seed.BootstrapProduction(scope.ServiceProvider,app.Configuration);
 }
 app.UseExceptionHandler(a => a.Run(async c => { c.Response.StatusCode = 500; await c.Response.WriteAsJsonAsync(new { error = "Unexpected server error." }); }));
@@ -123,6 +129,7 @@ app.MapTicketEndpoints();
 app.MapOperationsEndpoints();
 app.MapActivityEndpoints();
 app.MapSecurityEndpoints();
+app.MapWorkflowEndpoints();
 app.MapReportingEndpoints();
 if (app.Environment.IsDevelopment()) app.MapOpenApi().RequireAuthorization(policy=>policy.RequireRole("Admin"));
 app.MapHub<DeskHub>("/hubs/desk", o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization();

@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/Werzaide/Relay-IT-Service-Desk/actions/workflows/ci.yml/badge.svg)
 
-**Relay v0.4** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
+**Relay v1.0** is an educational IT service management platform built with C#, ASP.NET Core, React and TypeScript. It brings service requests, support teams, user access and IT assets into a single responsive workspace.
 
 ## Quick start
 
@@ -31,7 +31,7 @@ Password for all three: `DemoOnly!2026`.
 - Ticket workflow, priorities, categories, technician and support-team assignment, comments, audit history, SLA deadlines and optimistic concurrency.
 - Admin user creation, role changes for non-administrator accounts, department and team creation, membership management.
 - IT asset inventory: register, update, assign and retire hardware and software records.
-- SignalR sends generic ticket-change notifications and refreshes the queue. Ticket content is fetched separately through authorized REST endpoints. Notifications are transient, not a persistent notification inbox.
+- SignalR sends generic ticket-change notifications and refreshes the queue. Ticket content is fetched separately through authorized REST endpoints. Persistent notifications are stored separately and shown in the inbox.
 - SQLite by default, configurable SQL Server providers.
 
 ## Current features
@@ -56,7 +56,7 @@ $env:OpenRouter__ApiKey = Read-Host "OpenRouter API key" -MaskInput
 .\Start.cmd
 ```
 
-For Docker, configure the key once in a local `.env` file next to `compose.yaml` (copy `.env.example` to `.env` and replace the placeholder). Run `docker compose up -d --build --force-recreate` after changing the key. Compose forwards the configuration to the backend. PowerShell environment variables override `.env`; remove stale variables with `Remove-Item Env:OpenRouter__ApiKey, Env:OpenRouter__Enabled -ErrorAction SilentlyContinue` before recreating the container if needed. A 401 means the upstream provider rejected the credential; check https://openrouter.ai/keys. Do not commit keys or expose them to the frontend. Open New ticket and enter a subject and description; live AI suggestions start automatically without any checkbox. Relay waits 2.5 seconds after typing stops before sending the draft, cancels stale browser requests, and caches successful answers within the open form. The subject and description are sent to an external provider; use fictional, non-sensitive demo data only. Account details and ticket history are not sent. When the cloud is not configured, unavailable or returns invalid data, Relay displays an explicit error and allows manual ticket creation. The actual model response is shown with its model identifier; there is no article retrieval or knowledge base.
+For Docker, configure the key once in a local `.env` file next to `compose.yaml` (copy `.env.example` to `.env` and replace the placeholder). Run `docker compose up -d --build --force-recreate` after changing the key. Compose forwards the configuration to the backend. PowerShell environment variables override `.env`; remove stale variables with `Remove-Item Env:OpenRouter__ApiKey, Env:OpenRouter__Enabled -ErrorAction SilentlyContinue` before recreating the container if needed. A 401 means the upstream provider rejected the credential; check https://openrouter.ai/keys. Do not commit keys or expose them to the frontend. Open New ticket and enter a subject and description; live AI suggestions start automatically without any checkbox. Relay waits 2.5 seconds after typing stops before sending the draft, cancels stale browser requests, and caches successful answers within the open form. The subject and description are sent to an external provider; use fictional, non-sensitive demo data only. Account details and ticket history are not sent by the new-ticket assistant. The separate staff-triggered ticket analysis explicitly sends public ticket conversation content. When the cloud is not configured, unavailable or returns invalid data, Relay displays an explicit error and allows manual ticket creation. The actual model response is shown with its model identifier; there is no article retrieval or knowledge base.
 
 If Compose reports "no configuration file provided", run `git pull origin main` from the repository root and check that `compose.yaml` exists. Use `docker compose -f ./compose.yaml up --build` from that directory.
 
@@ -74,7 +74,20 @@ Set `Sla__BusinessHours=true`, `Sla__StartHour=9` and `Sla__EndHour=17` before l
 docker compose up --build
 ```
 
-Open http://localhost:5080. All four SQLite databases are persisted in the named volume. Demo accounts are public; the port is bound to host loopback only. Do not expose this container publicly.
+Open http://localhost:5080. All five SQLite databases are persisted in the named volume. Demo accounts are public; the port is bound to host loopback only. Do not expose this container publicly.
+
+## v1.0 — Complete portfolio workflow
+
+- **Ticket board:** four workflow columns, up to 100 recent tickets per state, staff-controlled status moves with existing concurrency and transition validation.
+- **Attachments:** PNG/JPEG/PDF/TXT, up to 5 MiB and ten files per ticket, stored in the database, access checked before download, served as attachments rather than rendered. File signatures are checked but antivirus scanning is not implemented.
+- **Internal notes:** staff-only notes with no requester access, excluded from AI requests.
+- **Templates:** four built-in editable drafts for common incidents.
+- **Global search:** ticket subjects, descriptions and IDs; asset names/tags for staff; email addresses for administrators. Up to 30 matches per type.
+- **Automation:** one configurable technician per category, applied only when a new ticket is created. Invalid or demoted assignees are ignored.
+- **AI analysis:** explicit staff actions for summary and troubleshooting using the current ticket and up to 20 recent public comments (16,000-character limit). Never sends internal notes or files; use fictional, non-sensitive data. The free OpenRouter router is used; errors are shown without fallback.
+- **Analytics:** elapsed hours to first recorded resolution, retrospective SLA estimate against current deadline, current team workload, and customer rating average. Tickets lacking recorded resolution events are excluded from resolution metrics; historical deadline and team snapshots are not yet tracked.
+- **Feedback:** one 1–5 rating and optional comment from the original requester after resolution.
+- **Versioned documentation:** see [architecture and screenshots guide](docs/README.md) and [changelog](CHANGELOG.md).
 
 ## Architecture
 
@@ -102,9 +115,9 @@ Vite outputs the UI into the backend's generated `wwwroot` directory. The fronte
 
 ## Data and upgrade from v0.1
 
-The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for notifications and asset history. The filename and existing connection settings are retained for upgrade compatibility. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. v0.4 adds `security.db` for administrative audit and email delivery records. Back up all four before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
+The original `servicedesk.db` is preserved, including tickets and user accounts. v0.2 creates a separate `operations.db` for departments, memberships, team routing and assets. v0.3 additionally creates `knowledge.db` for notifications and asset history. The filename and existing connection settings are retained for upgrade compatibility. The former article module and its API have been removed; any old article table remains unused rather than being destructively dropped. v0.4 adds `security.db` for administrative audit and email delivery records. v1.0 adds `workflow.db` for attachments, private notes, feedback and routing rules. Back up all five before upgrading. Keep all database files together; cross-database references are checked at the API boundary, not by database foreign keys. Do not mix databases from different installations.
 
-For SQL Server configure four **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer` `ConnectionStrings__KnowledgeSqlServer` and `ConnectionStrings__SecuritySqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite`, `ConnectionStrings__OperationsSqlite` `ConnectionStrings__KnowledgeSqlite` and `ConnectionStrings__SecuritySqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
+For SQL Server configure five **distinct** databases via `ConnectionStrings__SqlServer`, `ConnectionStrings__OperationsSqlServer`, `ConnectionStrings__KnowledgeSqlServer`, `ConnectionStrings__SecuritySqlServer` and `ConnectionStrings__WorkflowSqlServer`. Never commit credentials. SQLite connection strings can also be overridden using `ConnectionStrings__Sqlite`, `ConnectionStrings__OperationsSqlite`, `ConnectionStrings__KnowledgeSqlite`, `ConnectionStrings__SecuritySqlite` and `ConnectionStrings__WorkflowSqlite`. The prototype uses EnsureCreated; EF migrations and SQL Server integration validation remain future work.
 
 ## Ticket workflow and SLA
 
@@ -133,21 +146,21 @@ dotnet test tests/ServiceDesk.Tests/ServiceDesk.Tests.csproj
 
 Run `python3 tests/integration.py` only against a fresh local demo instance. It creates users, tickets, teams and assets and checks CSRF, permissions, invalid transitions, concurrency, role changes and logout. The CI workflow creates isolated temporary SQLite databases. CI also runs Playwright smoke tests against Chromium (login, theme, inline assistant including simulated success and missing configuration, assets and reports). Live OpenRouter, local Ollama, Docker, SQL Server and real-world security review require separate validation. Notification/history writes occur after the core commit and are best-effort, not a transactional audit guarantee.
 
-## Roadmap
+## Future improvements
 
 - Holidays/timezone calendars, historical SLA metrics and expanded email delivery management.
 - EF migrations, SQL Server integration tests, backup/restore and administrative audit trail.
 - Expanded browser coverage, production container hardening, monitoring and security review.
 - AI evaluation and more robust provider integration.
 
-**Local development prototype — not production-ready.** Do not expose demo accounts, the development launch profile or local databases on the internet.
+**Portfolio release — not certified or production-ready.** Do not expose demo accounts, the development launch profile or local databases on the internet.
 
 
 ## v0.4 — Enterprise security & operations
 
 - **Account:** self-service password change; the current password is required and existing sessions are invalidated. Eight-hour sliding cookie lifetime.
 - **Security:** administrator-only audit of authentication, account and administrative mutation requests (method, route, target ID, result, timestamp and trace ID). No password, API key, request body or query string is recorded. Login audit records use an anonymous actor because identity is established during login. Audit is best-effort, not a tamper-proof compliance ledger.
-- **Operational status:** process-local request count, average request duration, server error count, uptime, AI configuration and email delivery counts. `/api/health` is liveness; `/api/ready` checks connectivity to all four databases. Neither public endpoint exposes credentials or diagnostic details.
+- **Operational status:** process-local request count, average request duration, server error count, uptime, AI configuration and email delivery counts. `/api/health` is liveness; `/api/ready` checks connectivity to all five databases. Neither public endpoint exposes credentials or diagnostic details.
 - **Rate limits:** 30 login attempts/minute per IP, 12 assistant requests/minute per account, 5 password changes/5 minutes per account. In-memory, single-instance limits; no queued requests. Existing Identity lockout still applies.
 - **Email:** optional SMTP STARTTLS worker for recent notification events, up to three attempts with backoff; no ticket content or credentials in email body. The worker considers notices from the last 24 hours, skips demo addresses and users no longer authorized for the ticket. Delivery is best-effort and may duplicate on a crash after SMTP acceptance. Single worker instance only; not a distributed queue. Configuration is off by default.
 - **Docker:** non-root app, dropped Linux capabilities, no-new-privileges, persistent data-protection key directory, and CI container smoke test.

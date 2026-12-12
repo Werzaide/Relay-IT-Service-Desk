@@ -19,6 +19,7 @@ services:
       ConnectionStrings__OperationsSqlite: "Data Source=/data/operations.db"
       ConnectionStrings__KnowledgeSqlite: "Data Source=/data/knowledge.db"
       ConnectionStrings__SecuritySqlite: "Data Source=/data/security.db"
+      ConnectionStrings__WorkflowSqlite: "Data Source=/data/workflow.db"
       Security__KeysPath: /data/keys
       Email__Enabled: "${Email__Enabled:-false}"
       Email__Host: "${Email__Host:-}"

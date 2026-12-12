@@ -2,6 +2,12 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Sparkles,RefreshCw,CheckCircle2,AlertTriangle,ArrowRight} from 'lucide-react';
 import {api,categories,priorities,message} from './api';
 
+const templates=[
+ {name:'VPN connectivity',title:'VPN connection issue',description:'Describe the VPN client, error message, network and when the issue started.',category:'Network',priority:'Medium'},
+ {name:'Account access',title:'Unable to access account',description:'Describe the affected service and error message. Do not include passwords or MFA codes.',category:'Access',priority:'Medium'},
+ {name:'Hardware fault',title:'Equipment malfunction',description:'Describe the device, asset tag, symptoms and affected work.',category:'Hardware',priority:'Medium'},
+ {name:'Software problem',title:'Application error',description:'Describe the application, version, error message and steps to reproduce.',category:'Software',priority:'Medium'}
+];
 type Suggestion={category:string;priority:string;suggestion:string;source:string};
 export function TicketComposer({created}:{created:(id:number)=>void}){
  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[category,setCategory]=useState('Software'),[priority,setPriority]=useState('Medium');
@@ -33,6 +39,7 @@ export function TicketComposer({created}:{created:(id:number)=>void}){
    try{const r=await api<{id:number}>('/tickets','POST',{title,description,category,priority});created(r.id)}catch(e){setError(message(e))}finally{setSaving(false)}
  }}>
    <p className="muted">Live AI sends the subject and description to OpenRouter automatically. Use fictional, non-sensitive data only; never enter credentials or confidential information.</p>
+   <label>Ticket template<select value="" onChange={e=>{const t=templates.find(t=>t.name===e.target.value);if(t){setTitle(t.title);setDescription(t.description);setCategory(t.category);setPriority(t.priority)}}}><option value="">Start from scratch</option>{templates.map(t=><option key={t.name}>{t.name}</option>)}</select></label>
    <label>Subject<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={120} required placeholder="e.g. DNS lookup fails"/></label>
    <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={5} minLength={10} maxLength={4000} required placeholder="Describe the issue, errors and affected devices…"/></label>
    <section className="inline-ai" aria-label="AI suggestions">

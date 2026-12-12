@@ -31,6 +31,7 @@ jobs:
           export ConnectionStrings__OperationsSqlite="Data Source=$RUNNER_TEMP/relay-ops.db"
           export ConnectionStrings__KnowledgeSqlite="Data Source=$RUNNER_TEMP/relay-knowledge.db"
           export ConnectionStrings__SecuritySqlite="Data Source=$RUNNER_TEMP/relay-security.db"
+          export ConnectionStrings__WorkflowSqlite="Data Source=$RUNNER_TEMP/relay-workflow.db"
           dotnet run --no-build --configuration Release --project src/ServiceDesk.Web/ServiceDesk.Web.csproj --launch-profile Local > "$RUNNER_TEMP/relay.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/relay.log"' EXIT

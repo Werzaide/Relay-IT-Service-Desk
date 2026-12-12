@@ -44,9 +44,9 @@ public sealed record PasswordChange(string? CurrentPassword,string? NewPassword)
 public static class SecurityEndpoints
 {
     public static void MapSecurityEndpoints(this WebApplication app){
-        app.MapGet("/api/ready",async(DeskDb core,OperationsDb ops,ActivityDb activity,SecurityDb security,CancellationToken ct)=>{
+        app.MapGet("/api/ready",async(DeskDb core,OperationsDb ops,ActivityDb activity,SecurityDb security,WorkflowDb workflow,CancellationToken ct)=>{
             try{
-                var ready=await core.Database.CanConnectAsync(ct)&&await ops.Database.CanConnectAsync(ct)&&await activity.Database.CanConnectAsync(ct)&&await security.Database.CanConnectAsync(ct);
+                var ready=await core.Database.CanConnectAsync(ct)&&await ops.Database.CanConnectAsync(ct)&&await activity.Database.CanConnectAsync(ct)&&await security.Database.CanConnectAsync(ct)&&await workflow.Database.CanConnectAsync(ct);
                 return Results.Json(new{status=ready?"ready":"unavailable"},statusCode:ready?200:503);
             }catch(Exception){return Results.Json(new{status="unavailable"},statusCode:503);}
         });
